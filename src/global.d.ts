@@ -33,6 +33,7 @@ declare global {
     expiresIn?: number;
     targets?: DiscoveryTarget[];
     total?: number;
+    newCount?: number;
     discoveryStatus?: 'scanning' | 'stopped' | 'error';
     rtpStatus?: 'idle' | 'waiting' | 'running' | 'success' | 'error';
     explorationStatus?: 'moving' | 'recovering' | 'stopped';
