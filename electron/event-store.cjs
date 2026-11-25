@@ -8,10 +8,10 @@ const MAX_EVENTS = 5000;
 
 function cleanText(value, maxLength = 500) {
   return String(value || '')
-    .replace(/https:\/\/(?:discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[A-Za-z0-9._-]+/gi, '[redacted webhook]')
-    .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, '[redacted]')
-    .replace(/(access_token|refresh_token|client_secret|password|webhook)(\s*[:=]\s*)[^\s,;]+/gi, '$1$2[redacted]')
-    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/https:\\/\\/(?:discord\\.com|discordapp\\.com)\\/api\\/webhooks\\/\\d+\\/[A-Za-z0-9._-]+/gi, '[redacted webhook]')
+    .replace(/Bearer\\s+[A-Za-z0-9._~+/-]+=*/gi, '[redacted]')
+    .replace(/(access_token|refresh_token|client_secret|password|webhook)(\\s*[:=]\\s*)[^\\s,;]+/gi, '$1$2[redacted]')
+    .replace(/[\\r\\n\\t]+/g, ' ')
     .slice(0, maxLength);
 }
 
@@ -36,26 +36,53 @@ function normalizeEvent(event) {
 
 function createEventStore(filePath, options = {}) {
   const limit = Math.max(100, Math.min(Number(options.maxEvents) || MAX_EVENTS, MAX_EVENTS));
+  const backupPath = filePath + '.bak';
   let queue = Promise.resolve();
+
+  async function readSnapshot(file) {
+    const parsed = JSON.parse(await fs.readFile(file, 'utf8'));
+    if (!Array.isArray(parsed)) throw new Error('Event history must be a JSON array.');
+    return parsed.map(normalizeEvent).filter(Boolean).slice(-limit);
+  }
 
   async function readDirect() {
     try {
-      const parsed = JSON.parse(await fs.readFile(filePath, 'utf8'));
-      return (Array.isArray(parsed) ? parsed : []).map(normalizeEvent).filter(Boolean).slice(-limit);
-    } catch (error) {
-      if (error && error.code === 'ENOENT') return [];
-      throw new Error('Unable to read event history: ' + (error.message || String(error)));
+      return await readSnapshot(filePath);
+    } catch (primaryError) {
+      try {
+        return await readSnapshot(backupPath);
+      } catch (backupError) {
+        if (primaryError && primaryError.code === 'ENOENT' && backupError && backupError.code === 'ENOENT') return [];
+        if (backupError && backupError.code === 'ENOENT') {
+          throw new Error('Event history is corrupted and no backup is available: ' + (primaryError.message || String(primaryError)));
+        }
+        throw new Error('Event history and its backup are unreadable: ' + (backupError.message || String(backupError)));
+      }
     }
   }
 
   async function writeDirect(events) {
     await fs.mkdir(path.dirname(filePath), { recursive: true });
-    const temporaryPath = filePath + '.' + process.pid + '.' + randomUUID() + '.tmp';
+    const suffix = process.pid + '.' + randomUUID();
+    const temporaryPath = filePath + '.' + suffix + '.tmp';
+    const backupTemporaryPath = backupPath + '.' + suffix + '.tmp';
     try {
+      try {
+        const current = JSON.parse(await fs.readFile(filePath, 'utf8'));
+        if (Array.isArray(current)) {
+          await fs.copyFile(filePath, backupTemporaryPath);
+          await fs.rename(backupTemporaryPath, backupPath);
+        }
+      } catch (error) {
+        if (!error || (error.code !== 'ENOENT' && !(error instanceof SyntaxError) && error.message !== 'Event history must be a JSON array.')) throw error;
+      }
       await fs.writeFile(temporaryPath, JSON.stringify(events.slice(-limit)), { encoding: 'utf8', mode: 0o600 });
       await fs.rename(temporaryPath, filePath);
     } catch (error) {
-      await fs.rm(temporaryPath, { force: true }).catch(() => {});
+      await Promise.all([
+        fs.rm(temporaryPath, { force: true }).catch(() => {}),
+        fs.rm(backupTemporaryPath, { force: true }).catch(() => {})
+      ]);
       throw error;
     }
   }
