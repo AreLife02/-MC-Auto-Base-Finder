@@ -1,0 +1,125 @@
+const fs = require('node:fs/promises');
+const path = require('node:path');
+
+const MAX_TARGETS = 10000;
+const VALID_TYPES = new Set(['spawner', 'shulker', 'container']);
+
+function targetKey(target) {
+  return [target.server, target.dimension, target.x, target.y, target.z].join(':');
+}
+
+function normalizeTarget(target) {
+  if (!target || typeof target !== 'object') return null;
+  const type = VALID_TYPES.has(target.type) ? target.type : null;
+  const coordinates = ['x', 'y', 'z'].map(key => Number(target[key]));
+  if (!type || !target.server || !target.dimension || coordinates.some(value => !Number.isFinite(value))) return null;
+  const [x, y, z] = coordinates.map(Math.floor);
+  const now = new Date().toISOString();
+  return {
+    accountId: String(target.accountId || ''),
+    server: String(target.server),
+    dimension: String(target.dimension),
+    block: String(target.block || type).slice(0, 64),
+    type, x, y, z,
+    firstSeen: validDate(target.firstSeen) || now,
+    lastSeen: validDate(target.lastSeen) || now
+  };
+}
+
+function validDate(value) {
+  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return null;
+  return new Date(value).toISOString();
+}
+
+function mergeTargets(existing, incoming, limit = MAX_TARGETS) {
+  const byKey = new Map();
+  for (const raw of Array.isArray(existing) ? existing : []) {
+    const target = normalizeTarget(raw);
+    if (target) byKey.set(targetKey(target), target);
+  }
+  for (const raw of Array.isArray(incoming) ? incoming : []) {
+    const target = normalizeTarget(raw);
+    if (!target) continue;
+    const key = targetKey(target);
+    const previous = byKey.get(key);
+    byKey.set(key, previous
+      ? { ...previous, ...target, firstSeen: previous.firstSeen, lastSeen: target.lastSeen }
+      : target);
+  }
+  return Array.from(byKey.values()).slice(-Math.max(1, Math.min(Number(limit) || MAX_TARGETS, MAX_TARGETS)));
+}
+
+function filterTargets(targets, filters = {}) {
+  const query = String(filters.query || '').trim().toLocaleLowerCase();
+  const type = VALID_TYPES.has(filters.type) ? filters.type : 'all';
+  const server = String(filters.server || '').trim().toLocaleLowerCase();
+  const dimension = String(filters.dimension || '').trim().toLocaleLowerCase();
+  const sorted = (Array.isArray(targets) ? targets : []).filter(target => {
+    if (type !== 'all' && target.type !== type) return false;
+    if (server && !String(target.server).toLocaleLowerCase().includes(server)) return false;
+    if (dimension && !String(target.dimension).toLocaleLowerCase().includes(dimension)) return false;
+    if (!query) return true;
+    return [target.block, target.server, target.dimension, target.x, target.y, target.z, target.type]
+      .some(value => String(value ?? '').toLocaleLowerCase().includes(query));
+  });
+  sorted.sort((a, b) => String(b.lastSeen).localeCompare(String(a.lastSeen)));
+  const offset = Math.max(0, Math.floor(Number(filters.offset) || 0));
+  const requestedLimit = Math.floor(Number(filters.limit) || 500);
+  const limit = Math.max(1, Math.min(requestedLimit, 1000));
+  return { total: sorted.length, targets: sorted.slice(offset, offset + limit) };
+}
+
+function createTargetStore(filePath, options = {}) {
+  const limit = options.maxTargets || MAX_TARGETS;
+  let writeQueue = Promise.resolve();
+
+  async function read() {
+    try {
+      const parsed = JSON.parse(await fs.readFile(filePath, 'utf8'));
+      return mergeTargets([], Array.isArray(parsed) ? parsed : [], limit);
+    } catch (error) {
+      if (error && error.code === 'ENOENT') return [];
+      throw new Error('Unable to read discovery data: ' + (error.message || String(error)));
+    }
+  }
+
+  async function write(targets) {
+    const snapshot = mergeTargets([], targets, limit);
+    const operation = writeQueue.then(async () => {
+      await fs.mkdir(path.dirname(filePath), { recursive: true });
+      const temporaryPath = filePath + '.' + process.pid + '.tmp';
+      try {
+        await fs.writeFile(temporaryPath, JSON.stringify(snapshot), { encoding: 'utf8', mode: 0o600 });
+        await fs.rename(temporaryPath, filePath);
+      } catch (error) {
+        await fs.rm(temporaryPath, { force: true }).catch(() => {});
+        throw error;
+      }
+    });
+    writeQueue = operation.catch(() => {});
+    return operation;
+  }
+
+  async function upsert(incoming) {
+    const operation = writeQueue.then(async () => {
+      const current = await read();
+      const merged = mergeTargets(current, incoming, limit);
+      await fs.mkdir(path.dirname(filePath), { recursive: true });
+      const temporaryPath = filePath + '.' + process.pid + '.tmp';
+      try {
+        await fs.writeFile(temporaryPath, JSON.stringify(merged), { encoding: 'utf8', mode: 0o600 });
+        await fs.rename(temporaryPath, filePath);
+      } catch (error) {
+        await fs.rm(temporaryPath, { force: true }).catch(() => {});
+        throw error;
+      }
+      return merged;
+    });
+    writeQueue = operation.catch(() => {});
+    return operation;
+  }
+
+  return { read, write, upsert, search: async filters => filterTargets(await read(), filters) };
+}
+
+module.exports = { MAX_TARGETS, targetKey, normalizeTarget, mergeTargets, filterTargets, createTargetStore };
