@@ -3,7 +3,7 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
 const mineflayer = require('mineflayer');
-const { targetKey, scanLoadedTargets } = require('./discovery.cjs');
+const { targetKey, normalizeServer, scanLoadedTargets } = require('./discovery.cjs');
 const { createTargetStore } = require('./discovery-store.cjs');
 const { analyzeRegions } = require('./region-analysis.cjs');
 const { chooseExplorationRoute, findPath, isSafeStand, isSafeTransition, standY } = require('./exploration.cjs');
@@ -177,7 +177,7 @@ async function startExploration(accountId, options = {}) {
   const accounts = await readAccounts();
   const account = accounts.find(item => item.id === accountId);
   if (!account) throw new Error('Saved server profile was not found.');
-  const serverKey = account.host + ':' + account.port;
+  const serverKey = normalizeServer(account.host + ':' + account.port);
   const dimensionKey = bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown';
   const persistedVisited = await explorationStore.getVisited(serverKey, dimensionKey);
   if (!discoveryWasRunning) await startDiscovery(accountId);
