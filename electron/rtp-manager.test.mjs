@@ -100,15 +100,15 @@ describe('configurable RTP manager', () => {
     await assertion;
     expect(manager.cancelAccount('a')).toBe(false);
   });
-});
 
   it('releases the account lock even if a listener cleanup throws, allowing a fresh request', async () => {
     const manager = createRtpManager();
     const bot = fakeBot();
     const originalRemove = bot.removeListener.bind(bot);
     bot.removeListener = (event, listener) => {
+      const result = originalRemove(event, listener);
       if (event === 'move') throw new Error('listener already detached');
-      return originalRemove(event, listener);
+      return result;
     };
     const first = manager.start('a', bot, '/rtp');
     const assertion = expect(first).rejects.toThrow('cancelled');
