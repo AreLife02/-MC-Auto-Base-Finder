@@ -27,6 +27,9 @@
 .target-type.shulker{background:#382e40;color:#d6b1ed}
 .target-coords{font:9px Consolas,monospace!important;color:#bde98d!important}
 .discovery-filter{margin-left:auto}
+.target-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 10px 2px;color:#8290a1;font:9px Consolas,monospace}
+.target-pagination>div{display:flex;align-items:center;gap:10px}
+.target-pagination .mini-button:disabled{opacity:.35;cursor:default}
 @media(max-width:1200px){.discovery-control{flex-wrap:wrap}.discovery-state{flex-basis:100%;order:3}}
 
 
