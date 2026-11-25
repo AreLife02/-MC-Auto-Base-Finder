@@ -5,7 +5,7 @@ const MAX_TIMEOUT_MS = 45000;
 function validateRtpCommand(command) {
   const value = String(command || '').trim();
   if (!value) throw new Error('Configure an RTP command for this server first.');
-  if (value.length > 128 || !value.startsWith('/') || /[\\r\\n]/.test(value)) {
+  if (value.length > 128 || !value.startsWith('/') || /[\r\n]/.test(value)) {
     throw new Error('RTP command must be a single slash command of at most 128 characters.');
   }
   return value;
