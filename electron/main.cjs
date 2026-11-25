@@ -21,7 +21,7 @@ const { waitForLoadedArea } = require('./world-readiness.cjs');
 const { createEventStore } = require('./event-store.cjs');
 const { validateDiscordWebhookUrl, sendDiscordWebhook } = require('./discord-webhook.cjs');
 const { toPublicAccount, resolveAuthCacheDirectory } = require('./account-profile.cjs');
-const { isTrustedIpcSender, isValidAccountId } = require('./ipc-security.cjs');
+const { isTrustedIpcSender, isTrustedNavigationUrl, isValidAccountId } = require('./ipc-security.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -947,12 +947,11 @@ function createWindow() {
   else mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   mainWindow.once('ready-to-show', () => mainWindow.show());
   const packagedRendererUrl = pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).href;
-  mainWindow.webContents.on('will-navigate', (event, navigationUrl) => {
-    const allowed = isDev
-      ? navigationUrl.startsWith('http://127.0.0.1:5173/')
-      : navigationUrl === packagedRendererUrl;
-    if (!allowed) event.preventDefault();
-  });
+  const guardNavigation = (event, navigationUrl) => {
+    if (!isTrustedNavigationUrl(navigationUrl, packagedRendererUrl, isDev)) event.preventDefault();
+  };
+  mainWindow.webContents.on('will-navigate', guardNavigation);
+  mainWindow.webContents.on('will-redirect', guardNavigation);
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 }
 
