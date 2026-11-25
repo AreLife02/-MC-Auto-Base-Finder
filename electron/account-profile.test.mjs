@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { resolve } from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { toPublicAccount, resolveAuthCacheDirectory } = require('./account-profile.cjs');
@@ -23,7 +23,7 @@ describe('authentication cache path safety', () => {
   const accountId = '123e4567-e89b-42d3-a456-426614174000';
 
   it('resolves a UUID profile into its own cache directory', () => {
-    expect(resolveAuthCacheDirectory('/app-data', accountId)).toBe(join('/app-data', 'auth-cache', accountId));
+    expect(resolveAuthCacheDirectory('/app-data', accountId)).toBe(resolve('/app-data', 'auth-cache', accountId));
   });
 
   it.each(['', '..', '../outside', '../../important', 'C:\\Windows\\System32', 'folder/profile'])(
