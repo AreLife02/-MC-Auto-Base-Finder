@@ -9,6 +9,7 @@ const { analyzeRegions } = require('./region-analysis.cjs');
 const { chooseExplorationRoute, findPath, isSafeStand, isSafeTransition, standY } = require('./exploration.cjs');
 const { createExplorationStore } = require('./exploration-store.cjs');
 const { createExplorationCoordinator } = require('./exploration-coordinator.cjs');
+const { createAccountStore } = require('./account-store.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -34,6 +35,7 @@ function targetFile() {
   return path.join(app.getPath('userData'), 'discovered-targets.json');
 }
 
+const accountStore = createAccountStore(accountFile());
 const targetStore = createTargetStore(targetFile(), { maxTargets: MAX_STORED_TARGETS });
 const explorationStore = createExplorationStore(path.join(app.getPath('userData'), 'exploration-progress.json'));
 const explorationCoordinator = createExplorationCoordinator();
@@ -341,22 +343,11 @@ function authCacheDir(accountId) {
 }
 
 async function readAccounts() {
-  try {
-    const raw = await fs.readFile(accountFile(), 'utf8');
-    const value = JSON.parse(raw);
-    return Array.isArray(value) ? value : [];
-  } catch (error) {
-    if (error && error.code === 'ENOENT') return [];
-    throw error;
-  }
+  return accountStore.read();
 }
 
 async function writeAccounts(accounts) {
-  const file = accountFile();
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const temp = file + '.tmp';
-  await fs.writeFile(temp, JSON.stringify(accounts, null, 2), { encoding: 'utf8', mode: 0o600 });
-  await fs.rename(temp, file);
+  return accountStore.write(accounts);
 }
 
 function emitBotEvent(accountId, type, data = {}) {
@@ -520,16 +511,13 @@ function registerIpc() {
     if (!name || name.length > 40) throw new Error('Account label must be 1–40 characters.');
     if (!host || host.length > 253 || /[\s/]/.test(host)) throw new Error('Enter a valid server host name or IP.');
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Port must be between 1 and 65535.');
-    const accounts = await readAccounts();
     const account = { id: crypto.randomUUID(), name, host, port, version, status: 'offline', createdAt: new Date().toISOString() };
-    accounts.push(account);
-    await writeAccounts(accounts);
+    await accountStore.update(accounts => [...accounts, account]);
     return account;
   });
   ipcMain.handle('accounts:remove', async (_event, id) => {
     if (sessions.has(id)) await stopBot(id);
-    const accounts = await readAccounts();
-    await writeAccounts(accounts.filter(account => account.id !== id));
+    await accountStore.update(accounts => accounts.filter(account => account.id !== id));
     accountStatuses.delete(id);
     chatHistory.delete(id);
     await fs.rm(authCacheDir(id), { recursive: true, force: true });
