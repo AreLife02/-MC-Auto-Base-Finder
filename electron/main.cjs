@@ -6,6 +6,7 @@ const mineflayer = require('mineflayer');
 const { targetKey, scanLoadedTargets } = require('./discovery.cjs');
 const { createTargetStore } = require('./discovery-store.cjs');
 const { analyzeRegions } = require('./region-analysis.cjs');
+const { chooseExplorationRoute, findPath } = require('./exploration.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -16,6 +17,7 @@ const reconnectAttempts = new Map();
 const reconnectTimers = new Map();
 const discoveryTimers = new Map();
 const discoveryBusy = new Set();
+const explorationTasks = new Map();
 const MAX_STORED_TARGETS = 10000;
 const MAX_CHAT_MESSAGES = 200;
 const MAX_RECONNECT_ATTEMPTS = 5;
@@ -82,6 +84,166 @@ async function startDiscovery(accountId) {
   discoveryTimers.set(accountId, timer);
   emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: 'Inspecting only blocks in the client-loaded area (48-block radius)' });
   await scanAccountTargets(accountId);
+  return { started: true, alreadyRunning: false };
+}
+
+function stopControls(bot) {
+  for (const control of ['forward', 'back', 'left', 'right', 'jump', 'sprint', 'sneak']) {
+    try { bot.setControlState(control, false); } catch {}
+  }
+}
+
+function stopExploration(accountId, detail = 'Exploration stopped') {
+  const task = explorationTasks.get(accountId);
+  if (task) {
+    clearInterval(task.timer);
+    stopControls(task.bot);
+    explorationTasks.delete(accountId);
+  }
+  emitBotEvent(accountId, 'exploration-status', { explorationStatus: 'stopped', detail });
+}
+
+function readLoadedBlock(bot, x, y, z) {
+  try {
+    const position = new bot.entity.position.constructor(x, y, z);
+    return bot.blockAt(position);
+  } catch {
+    return null;
+  }
+}
+
+function startExploration(accountId, options = {}) {
+  if (explorationTasks.has(accountId)) return { started: true, alreadyRunning: true };
+  const session = sessions.get(accountId);
+  if (!session || session.status !== 'online' || !session.bot.entity) {
+    throw new Error('Connect this bot and wait until it is online before starting exploration.');
+  }
+  const bot = session.bot;
+  const origin = { x: Math.floor(bot.entity.position.x), y: Math.floor(bot.entity.position.y), z: Math.floor(bot.entity.position.z) };
+  const task = {
+    bot, origin, route: null, routeIndex: 1, goal: null, cellKey: null,
+    visited: new Set(), ring: 0, lastDistance: Infinity, lastProgressAt: Date.now(),
+    stuckAttempts: 0, maxDistance: Math.max(32, Math.min(Number(options.maxDistance) || 128, 256)),
+    radius: Math.max(6, Math.min(Number(options.radius) || 8, 16)), timer: null
+  };
+
+  function planNext() {
+    const current = bot.entity && bot.entity.position;
+    if (!current) return false;
+    const travelled = Math.hypot(current.x - origin.x, current.z - origin.z);
+    if (travelled >= task.maxDistance) {
+      stopExploration(accountId, 'Exploration boundary reached; stopped safely');
+      return false;
+    }
+    const route = chooseExplorationRoute(current, (x, y, z) => readLoadedBlock(bot, x, y, z), {
+      radius: task.radius, visited: task.visited, maxNodes: 1800
+    });
+    if (!route) {
+      stopExploration(accountId, 'No safe route found in the currently loaded area; exploration paused');
+      return false;
+    }
+    task.route = route.path;
+    task.routeIndex = 1;
+    task.goal = route.goal;
+    task.cellKey = route.cellKey;
+    task.lastDistance = Infinity;
+    task.lastProgressAt = Date.now();
+    task.stuckAttempts = 0;
+    emitBotEvent(accountId, 'exploration-status', {
+      explorationStatus: 'moving',
+      detail: 'Following a safe route through already loaded terrain',
+      goal: route.goal
+    });
+    return true;
+  }
+
+  function tick() {
+    if (explorationTasks.get(accountId) !== task) return;
+    if (!bot.entity || session.status !== 'online') {
+      stopExploration(accountId, 'Bot is no longer online');
+      return;
+    }
+    const current = bot.entity.position;
+    if (Math.hypot(current.x - origin.x, current.z - origin.z) >= task.maxDistance) {
+      stopExploration(accountId, 'Exploration boundary reached; stopped safely');
+      return;
+    }
+    if (!task.route || task.routeIndex >= task.route.length) {
+      if (task.cellKey) task.visited.add(task.cellKey);
+      if (!planNext()) return;
+    }
+
+    const next = task.route[task.routeIndex];
+    const dx = next.x + 0.5 - current.x;
+    const dz = next.z + 0.5 - current.z;
+    const dy = Math.abs(next.y - current.y);
+    const distance = Math.hypot(dx, dz);
+    if (distance < 0.42 && dy < 0.8) {
+      task.routeIndex += 1;
+      task.lastDistance = Infinity;
+      task.lastProgressAt = Date.now();
+      stopControls(bot);
+      return;
+    }
+
+    if (distance < task.lastDistance - 0.12) {
+      task.lastDistance = distance;
+      task.lastProgressAt = Date.now();
+    } else if (Date.now() - task.lastProgressAt > 8000) {
+      stopControls(bot);
+      task.stuckAttempts += 1;
+      if (task.stuckAttempts >= 2) {
+        if (task.cellKey) task.visited.add(task.cellKey);
+        task.route = null;
+        task.goal = null;
+        task.cellKey = null;
+        task.stuckAttempts = 0;
+        if (!planNext()) return;
+      } else {
+        const replanned = findPath(current, task.goal, (x, y, z) => readLoadedBlock(bot, x, y, z), { maxNodes: 1800 });
+        if (replanned && replanned.length > 1) {
+          task.route = replanned;
+          task.routeIndex = 1;
+          task.lastProgressAt = Date.now();
+          task.lastDistance = Infinity;
+        } else {
+          task.route = null;
+          if (!planNext()) return;
+        }
+      }
+      emitBotEvent(accountId, 'exploration-status', { explorationStatus: 'recovering', detail: 'Movement stalled; recalculating a safe route' });
+      return;
+    }
+
+    try {
+      const target = new bot.entity.position.constructor(next.x + 0.5, next.y, next.z + 0.5);
+      bot.lookAt(target, true).catch(() => {});
+      bot.setControlState('forward', true);
+      bot.setControlState('back', false);
+      bot.setControlState('left', false);
+      bot.setControlState('right', false);
+      bot.setControlState('jump', next.y > Math.floor(current.y));
+      bot.setControlState('sprint', false);
+    } catch (error) {
+      stopExploration(accountId, 'Movement control failed: ' + (error.message || String(error)));
+    }
+    emitBotEvent(accountId, 'exploration-position', {
+      position: { x: current.x, y: current.y, z: current.z },
+      goal: task.goal,
+      visitedCells: task.visited.size
+    });
+  }
+
+  explorationTasks.set(accountId, task);
+  task.timer = setInterval(tick, 150);
+  if (typeof task.timer.unref === 'function') task.timer.unref();
+  emitBotEvent(accountId, 'exploration-status', {
+    explorationStatus: 'moving',
+    detail: 'Planning a bounded route; only loaded blocks are considered',
+    origin,
+    maxDistance: task.maxDistance
+  });
+  tick();
   return { started: true, alreadyRunning: false };
 }
 
@@ -212,6 +374,7 @@ async function startBot(accountId) {
   });
   bot.on('end', () => {
     stopDiscovery(accountId, 'Bot disconnected; discovery paused');
+    stopExploration(accountId, 'Bot disconnected; exploration paused');
     if (sessions.get(accountId) !== session) return;
     sessions.delete(accountId);
     if (session.stopRequested) {
@@ -280,6 +443,8 @@ function registerIpc() {
   ipcMain.handle('targets:list', async () => readTargets());
   ipcMain.handle('targets:search', async (_event, filters) => targetStore.search(filters));
   ipcMain.handle('regions:list', async () => analyzeRegions(await readTargets()));
+  ipcMain.handle('exploration:start', (_event, id, options) => startExploration(id, options));
+  ipcMain.handle('exploration:stop', (_event, id) => { stopExploration(id, 'Stopped by user'); return true; });
   ipcMain.handle('discovery:start', (_event, id) => startDiscovery(id));
   ipcMain.handle('discovery:stop', (_event, id) => { stopDiscovery(id, 'Stopped by user'); return true; });
   ipcMain.handle('bot:start', (_event, id) => startBot(id));
@@ -341,6 +506,7 @@ app.on('window-all-closed', () => {
 app.on('before-quit', event => {
   for (const accountId of reconnectTimers.keys()) clearReconnect(accountId, true);
   for (const accountId of discoveryTimers.keys()) stopDiscovery(accountId, 'Application closing');
+  for (const accountId of explorationTasks.keys()) stopExploration(accountId, 'Application closing');
   if (sessions.size === 0) return;
   event.preventDefault();
   for (const [accountId, session] of sessions) {
