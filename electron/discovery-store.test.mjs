@@ -193,4 +193,15 @@ describe('persistent discovery target store', () => {
     expect(await store.read()).toHaveLength(1);
   });
 
+  it('flush waits for queued target writes', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-target-flush-'));
+    directories.push(directory);
+    const file = join(directory, 'targets.json');
+    const store = createTargetStore(file);
+    const write = store.upsert([sample()]);
+    await store.flush();
+    await write;
+    expect(JSON.parse(await readFile(file, 'utf8'))).toHaveLength(1);
+  });
+
 });
