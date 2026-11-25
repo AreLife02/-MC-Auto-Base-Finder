@@ -86,7 +86,7 @@ function stopDiscovery(accountId, detail = 'Discovery stopped') {
   const timer = discoveryTimers.get(accountId);
   if (timer) clearInterval(timer);
   discoveryTimers.delete(accountId);
-  discoveryBusy.delete(accountId);
+  // An in-flight scan clears its own busy flag in finally; keep it set here to prevent overlap.
   emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'stopped', detail });
 }
 
