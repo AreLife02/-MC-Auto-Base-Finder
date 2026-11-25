@@ -30,6 +30,8 @@ describe('local application event history', () => {
     });
     expect(event.detail).not.toContain('secret-value');
     expect(event.detail).not.toContain('abc.def.ghi');
+    const webhookEvent = normalizeEvent({ type: 'app-error', title: 'Webhook', detail: 'https://discord.com/api/webhooks/123456789/secret-token' });
+    expect(webhookEvent.detail).not.toContain('secret-token');
   });
 
   it('serializes concurrent appends and returns newest events first', async () => {
