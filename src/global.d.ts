@@ -28,6 +28,7 @@ declare global {
     goal?: { x: number; y: number; z: number };
     visitedCells?: number;
     dimension?: string;
+    route?: Array<{ x: number; y: number; z: number }>;
     origin?: { x: number; y: number; z: number };
     maxDistance?: number;
     at: string;
