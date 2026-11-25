@@ -64,3 +64,28 @@ The Discovery screen plots recorded targets and heuristic regions in X/Z space
 relative to the selected bot's current position. Zoom controls change the map
 scale. The map does not invent terrain or render unexplored chunks. Markers are
 limited for renderer performance, while the full target list remains searchable.
+
+## Multi-bot exploration coordination
+
+Concurrent bot sessions share an in-process exploration coordinator. Active 8-block
+cells are reserved by account and scoped to server plus dimension, so two bots in
+the same running application do not intentionally select the same active cell.
+Reservations are renewed while a bot is exploring and expire after 60 seconds if
+a bot stops unexpectedly. Completed cells are shared immediately between active
+bots and continue to be persisted by the existing exploration progress store.
+
+This is a single-application coordination layer, not a distributed scheduler:
+separate application instances do not share live reservations. The persistent
+visited-cell store remains the cross-restart source of completed progress.
+
+## Movement transition and boundary checks
+
+The A* planner validates movement edges as well as standing positions. A
+one-block ascent is rejected when the lower column has insufficient jump
+headroom, while descending transitions continue to require a safe destination.
+Initial and recalculated paths are constrained against the exact starting X/Z
+position, with a small stopping margin before the configured exploration radius.
+
+The movement controller rechecks the next transition against the live loaded
+world immediately before applying controls. These checks reduce avoidable
+collisions but do not replace a live Minecraft runtime test.
