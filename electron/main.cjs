@@ -2,9 +2,14 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
+const mineflayer = require('mineflayer');
 
 const isDev = !app.isPackaged;
 let mainWindow;
+const sessions = new Map();
+const accountStatuses = new Map();
+const chatHistory = new Map();
+const MAX_CHAT_MESSAGES = 200;
 
 function accountFile() {
   return path.join(app.getPath('userData'), 'accounts.json');
@@ -29,8 +34,99 @@ async function writeAccounts(accounts) {
   await fs.rename(temp, file);
 }
 
+function emitBotEvent(accountId, type, data = {}) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('bot:event', { accountId, type, ...data, at: new Date().toISOString() });
+  }
+}
+
+function setAccountStatus(accountId, status, detail = '') {
+  accountStatuses.set(accountId, status);
+  emitBotEvent(accountId, 'status', { status, detail });
+}
+
+function pushChat(accountId, direction, message) {
+  const entry = { direction, message: String(message).slice(0, 2000), at: new Date().toISOString() };
+  const history = chatHistory.get(accountId) || [];
+  history.push(entry);
+  if (history.length > MAX_CHAT_MESSAGES) history.splice(0, history.length - MAX_CHAT_MESSAGES);
+  chatHistory.set(accountId, history);
+  emitBotEvent(accountId, 'chat', entry);
+}
+
+async function startBot(accountId) {
+  const accounts = await readAccounts();
+  const account = accounts.find(item => item.id === accountId);
+  if (!account) throw new Error('Saved account profile was not found.');
+  if (sessions.has(accountId)) return { started: true, alreadyRunning: true };
+
+  await fs.mkdir(path.join(app.getPath('userData'), 'auth-cache'), { recursive: true });
+  setAccountStatus(accountId, 'connecting', 'Starting Microsoft device-code authentication');
+
+  let bot;
+  try {
+    bot = mineflayer.createBot({
+      host: account.host,
+      port: account.port,
+      username: account.id,
+      auth: 'microsoft',
+      profilesFolder: path.join(app.getPath('userData'), 'auth-cache'),
+      version: account.version,
+      onMsaCode: data => emitBotEvent(accountId, 'auth-code', {
+        userCode: data.user_code,
+        verificationUri: data.verification_uri,
+        expiresIn: data.expires_in
+      })
+    });
+  } catch (error) {
+    setAccountStatus(accountId, 'error', error.message || String(error));
+    throw error;
+  }
+
+  const session = { bot, status: 'connecting' };
+  sessions.set(accountId, session);
+  bot.on('login', () => {
+    session.status = 'connecting';
+    setAccountStatus(accountId, 'connecting', 'Minecraft login accepted; waiting for world spawn');
+  });
+  bot.on('spawn', () => {
+    session.status = 'online';
+    setAccountStatus(accountId, 'online', 'Connected and spawned');
+  });
+  bot.on('message', message => pushChat(accountId, 'incoming', message.toString()));
+  bot.on('kicked', reason => {
+    session.status = 'error';
+    setAccountStatus(accountId, 'error', typeof reason === 'string' ? reason : JSON.stringify(reason));
+  });
+  bot.on('error', error => {
+    session.status = 'error';
+    setAccountStatus(accountId, 'error', error.message || String(error));
+  });
+  bot.on('end', () => {
+    const finalStatus = session.status === 'error' ? 'error' : 'offline';
+    sessions.delete(accountId);
+    setAccountStatus(accountId, finalStatus, finalStatus === 'error' ? 'Connection ended after an error' : 'Disconnected');
+  });
+  return { started: true, alreadyRunning: false };
+}
+
+async function stopBot(accountId) {
+  const session = sessions.get(accountId);
+  if (!session) {
+    setAccountStatus(accountId, 'offline', 'Not connected');
+    return true;
+  }
+  sessions.delete(accountId);
+  try { session.bot.quit('Stopped from MC Auto Base Finder'); } catch {}
+  setAccountStatus(accountId, 'offline', 'Stopped by user');
+  return true;
+}
+
 function registerIpc() {
-  ipcMain.handle('accounts:list', () => readAccounts());
+  ipcMain.handle('accounts:list', async () => {
+    const accounts = await readAccounts();
+    return accounts.map(account => ({ ...account, status: accountStatuses.get(account.id) || 'offline' }));
+  });
   ipcMain.handle('accounts:add', async (_event, input) => {
     const name = String(input?.name || '').trim();
     const host = String(input?.host || '').trim();
@@ -47,10 +143,25 @@ function registerIpc() {
     return account;
   });
   ipcMain.handle('accounts:remove', async (_event, id) => {
+    if (sessions.has(id)) await stopBot(id);
     const accounts = await readAccounts();
     await writeAccounts(accounts.filter(account => account.id !== id));
+    accountStatuses.delete(id);
+    chatHistory.delete(id);
     return true;
   });
+  ipcMain.handle('bot:start', (_event, id) => startBot(id));
+  ipcMain.handle('bot:stop', (_event, id) => stopBot(id));
+  ipcMain.handle('bot:send', (_event, id, rawMessage) => {
+    const message = String(rawMessage || '').trim();
+    if (!message || message.length > 256 || /[\r\n]/.test(message)) throw new Error('Chat message must be 1–256 characters on one line.');
+    const session = sessions.get(id);
+    if (!session || session.status !== 'online') throw new Error('This bot is not connected.');
+    session.bot.chat(message);
+    pushChat(id, 'outgoing', message);
+    return true;
+  });
+  ipcMain.handle('bot:history', (_event, id) => chatHistory.get(id) || []);
   ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged }));
 }
 
@@ -87,4 +198,15 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
+});
+
+app.on('before-quit', event => {
+  if (sessions.size === 0) return;
+  event.preventDefault();
+  for (const [accountId, session] of sessions) {
+    try { session.bot.quit('Application closing'); } catch {}
+    sessions.delete(accountId);
+    setAccountStatus(accountId, 'offline', 'Application closing');
+  }
+  app.quit();
 });
