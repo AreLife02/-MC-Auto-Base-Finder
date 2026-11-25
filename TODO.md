@@ -7,6 +7,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 ## Phase 1 — Desktop foundation
 - [x] Persistent local notification and history feed for bot status, new targets, and RTP outcomes
 - [x] Event text redaction and bounded event-history storage
+- [~] Optional per-profile Discord webhook delivery with Windows safeStorage encryption (live delivery and Windows secure-storage acceptance remain unverified)
 - [x] Electron main process with context isolation, sandbox, and scoped preload bridge
 - [x] React + TypeScript desktop UI and navigation
 - [x] Dashboard and local account profile management
