@@ -8,7 +8,7 @@ const MAX_EVENTS = 5000;
 
 function cleanText(value, maxLength = 500) {
   return String(value || '')
-    .replace(/https:\/\/(?:discord\\.com|discordapp\\.com)\/api\/webhooks\/\\d+\/[A-Za-z0-9._-]+/gi, '[redacted webhook]')
+    .replace(/https:\/\/(?:discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[A-Za-z0-9._-]+/gi, '[redacted webhook]')
     .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, '[redacted]')
     .replace(/(access_token|refresh_token|client_secret|password|webhook)(\s*[:=]\s*)[^\s,;]+/gi, '$1$2[redacted]')
     .replace(/[\r\n\t]+/g, ' ')
