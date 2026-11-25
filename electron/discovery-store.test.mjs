@@ -165,4 +165,17 @@ describe('persistent discovery target store', () => {
     await writeFile(file, '{broken json', 'utf8');
     await expect(createTargetStore(file).read()).rejects.toThrow('backup');
   });
+  it('recovers from throwing malformed record fields and keeps accepting writes', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-malformed-primary-'));
+    directories.push(directory);
+    const file = join(directory, 'targets.json');
+    await writeFile(file, JSON.stringify([sample({ server: { toString: null } })]), 'utf8');
+    await writeFile(file + '.bak', JSON.stringify([sample({ x: 77 })]), 'utf8');
+    const store = createTargetStore(file);
+    expect((await store.read()).map(target => target.x)).toEqual([77]);
+    await store.upsert([sample({ x: 78 })]);
+    expect(JSON.parse(await readFile(file, 'utf8')).map(target => target.x)).toEqual([77, 78]);
+    expect(JSON.parse(await readFile(file + '.bak', 'utf8')).map(target => target.x)).toEqual([77]);
+  });
+
 });
