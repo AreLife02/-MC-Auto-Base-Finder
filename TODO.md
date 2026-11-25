@@ -63,7 +63,8 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Share completed cells between active bot sessions
 - [ ] Distributed coordination between separate application instances
 - [ ] Reassign work after disconnects with a persistent cross-session scheduler
-- [ ] Measure resource use at 1, 2, 5, and 10 bots before considering higher limits
+- [x] Simulated shared-cell reservation contention tests for 1, 2, 5, and 10 bots
+- [ ] Measure resource use at 1, 2, 5, and 10 real bot sessions before considering higher limits
 - [ ] Validate whether 10–30 bots are feasible on target hardware; do not assume they are
 
 ## Phase 7 — Release and acceptance
