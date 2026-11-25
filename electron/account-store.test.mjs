@@ -54,6 +54,15 @@ describe('serialized account persistence', () => {
     expect((await store.read()).map(account => account.id).sort()).toEqual(['a', 'b']);
   });
 
+  it('recovers the backup when the primary account file is missing', async () => {
+    const { file } = await temporaryStore();
+    const store = createAccountStore(file);
+    await store.write([{ id: 'a', name: 'Alpha' }]);
+    await store.write([{ id: 'a', name: 'Alpha updated' }]);
+    await rm(file);
+    expect((await store.read())[0].name).toBe('Alpha');
+  });
+
   it('does not silently replace malformed account data when no backup exists', async () => {
     const { file } = await temporaryStore();
     await writeFile(file, '{broken json', 'utf8');
