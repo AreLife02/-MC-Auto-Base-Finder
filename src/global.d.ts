@@ -34,7 +34,7 @@ declare global {
     targets?: DiscoveryTarget[];
     total?: number;
     discoveryStatus?: 'scanning' | 'stopped' | 'error';
-    rtpStatus?: 'waiting' | 'running' | 'success' | 'error';
+    rtpStatus?: 'idle' | 'waiting' | 'running' | 'success' | 'error';
     explorationStatus?: 'moving' | 'recovering' | 'stopped';
     position?: { x: number; y: number; z: number };
     goal?: { x: number; y: number; z: number };
