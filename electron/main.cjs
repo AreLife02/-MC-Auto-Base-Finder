@@ -10,7 +10,7 @@ const { chooseExplorationRoute, findPath, isSafeStand, isSafeTransition, standY 
 const { createExplorationStore } = require('./exploration-store.cjs');
 const { createExplorationCoordinator } = require('./exploration-coordinator.cjs');
 const { createAccountStore } = require('./account-store.cjs');
-const { shutdownSessions } = require('./session-shutdown.cjs');
+const { waitForBotEnd, shutdownSessions } = require('./session-shutdown.cjs');
 const { createSessionLifecycle } = require('./session-lifecycle.cjs');
 const { createSessionStartManager } = require('./session-start-manager.cjs');
 const { createRtpManager, validateRtpCommand } = require('./rtp-manager.cjs');
@@ -652,12 +652,7 @@ async function stopBot(accountId) {
   }
   session.stopRequested = true;
   sessions.delete(accountId);
-  const ended = new Promise(resolve => {
-    const timeout = setTimeout(resolve, 1500);
-    session.bot.once('end', () => { clearTimeout(timeout); resolve(); });
-  });
-  try { session.bot.quit('Stopped from MC Auto Base Finder'); } catch {}
-  await ended;
+  await waitForBotEnd(session.bot, 1500, 'Stopped from MC Auto Base Finder');
   setAccountStatus(accountId, 'offline', 'Stopped by user');
   return true;
 }
