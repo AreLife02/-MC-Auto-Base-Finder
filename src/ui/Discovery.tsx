@@ -118,6 +118,7 @@ export default function Discovery({ accounts }: Props) {
     finally { setBusy(false); }
   }
 
+  const visibleRegions = regions.filter(region => selected && region.server === selected.host + ':' + selected.port);
   const mapCenter = botPosition || (visibleTargets[0] ? { x: visibleTargets[0].x, z: visibleTargets[0].z } : { x: 0, z: 0 });
   const mapScale = 2.1 * mapZoom;
 
@@ -144,7 +145,7 @@ export default function Discovery({ accounts }: Props) {
         <svg viewBox="0 0 600 340" role="img" aria-label="Coordinate map of recorded targets relative to the bot">
           {Array.from({ length: 13 }, (_, index) => <g key={index}><line x1={index * 50} y1="0" x2={index * 50} y2="340" /><line x1="0" y1={index * 30} x2="600" y2={index * 30} /></g>)}
           <line className="map-axis" x1="300" y1="0" x2="300" y2="340" /><line className="map-axis" x1="0" y1="170" x2="600" y2="170" />
-          {regions.slice(0, 300).map(region => <polygon key={'r-' + region.id} className={'map-region ' + region.level} points={`${300 + (region.x - mapCenter.x) * mapScale},${170 + (region.z - mapCenter.z) * mapScale - 6} ${300 + (region.x - mapCenter.x) * mapScale + 6},${170 + (region.z - mapCenter.z) * mapScale} ${300 + (region.x - mapCenter.x) * mapScale},${170 + (region.z - mapCenter.z) * mapScale + 6} ${300 + (region.x - mapCenter.x) * mapScale - 6},${170 + (region.z - mapCenter.z) * mapScale}`}><title>{region.level} interest · {region.score}/100 · {region.x}, {region.y}, {region.z}</title></polygon>)}
+          {visibleRegions.slice(0, 300).map(region => <polygon key={'r-' + region.id} className={'map-region ' + region.level} points={`${300 + (region.x - mapCenter.x) * mapScale},${170 + (region.z - mapCenter.z) * mapScale - 6} ${300 + (region.x - mapCenter.x) * mapScale + 6},${170 + (region.z - mapCenter.z) * mapScale} ${300 + (region.x - mapCenter.x) * mapScale},${170 + (region.z - mapCenter.z) * mapScale + 6} ${300 + (region.x - mapCenter.x) * mapScale - 6},${170 + (region.z - mapCenter.z) * mapScale}`}><title>{region.level} interest · {region.score}/100 · {region.x}, {region.y}, {region.z}</title></polygon>)}
           {visibleTargets.slice(0, 500).map(target => <circle key={'t-' + target.server + target.dimension + target.x + ',' + target.y + ',' + target.z} className={'map-target ' + target.type} cx={300 + (target.x - mapCenter.x) * mapScale} cy={170 + (target.z - mapCenter.z) * mapScale} r={target.type === 'spawner' ? 4.5 : 3}><title>{target.type}: {target.block} · {target.x}, {target.y}, {target.z}</title></circle>)}
           {botPosition && <g className="map-bot"><circle cx="300" cy="170" r="9" /><circle cx="300" cy="170" r="3" /></g>}
           {explorationGoal && <circle className="map-goal" cx={300 + (explorationGoal.x - mapCenter.x) * mapScale} cy={170 + (explorationGoal.z - mapCenter.z) * mapScale} r="7"><title>Next waypoint: {explorationGoal.x}, {explorationGoal.y}, {explorationGoal.z}</title></circle>}
@@ -161,10 +162,10 @@ export default function Discovery({ accounts }: Props) {
         </tbody></table></div>}
     </div>
     <div className="panel discovery-results">
-      <div className="panel-head"><div><h3>Potentially interesting regions</h3><p>Heuristic score from nearby discovered targets; not proof of a player base</p></div><span className="subtle-tag">{regions.length} regions</span></div>
+      <div className="panel-head"><div><h3>Potentially interesting regions</h3><p>Heuristic score from nearby discovered targets; not proof of a player base</p></div><span className="subtle-tag">{visibleRegions.length} regions</span></div>
       {regions.length === 0 ? <div className="empty-state"><p>Region analysis will appear after targets are discovered.</p></div> :
         <div className="target-table-wrap"><table className="target-table"><thead><tr><th>INTEREST</th><th>SCORE</th><th>COORDINATES</th><th>SPAWNERS</th><th>SHULKERS</th><th>CONTAINERS</th></tr></thead><tbody>
-          {regions.slice(0, 100).map(region => <tr key={region.id}><td><span className={'target-type ' + region.level}>{region.level.replace('-', ' ')}</span></td><td className="target-coords">{region.score}/100</td><td className="target-coords">{region.x}, {region.y}, {region.z}</td><td>{region.counts.spawner}</td><td>{region.counts.shulker}</td><td>{region.counts.container}</td></tr>)}
+          {visibleRegions.slice(0, 100).map(region => <tr key={region.id}><td><span className={'target-type ' + region.level}>{region.level.replace('-', ' ')}</span></td><td className="target-coords">{region.score}/100</td><td className="target-coords">{region.x}, {region.y}, {region.z}</td><td>{region.counts.spawner}</td><td>{region.counts.shulker}</td><td>{region.counts.container}</td></tr>)}
         </tbody></table></div>}
     </div>
     <div className="notice"><strong>Important:</strong> This first scanner does not locate complete bases. It records known spawners, chests, barrels, and shulker boxes within 48 blocks of the bot, using only the client's loaded world data. Use it only where server rules permit discovery.</div>
