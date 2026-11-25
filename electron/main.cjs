@@ -8,6 +8,7 @@ const { createTargetStore } = require('./discovery-store.cjs');
 const { analyzeRegions } = require('./region-analysis.cjs');
 const { chooseExplorationRoute, findPath, isSafeStand, isSafeTransition, standY } = require('./exploration.cjs');
 const { createExplorationStore } = require('./exploration-store.cjs');
+const { createExplorationCoordinator } = require('./exploration-coordinator.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -35,6 +36,7 @@ function targetFile() {
 
 const targetStore = createTargetStore(targetFile(), { maxTargets: MAX_STORED_TARGETS });
 const explorationStore = createExplorationStore(path.join(app.getPath('userData'), 'exploration-progress.json'));
+const explorationCoordinator = createExplorationCoordinator();
 const readTargets = () => targetStore.read();
 const writeTargets = targets => targetStore.write(targets);
 
@@ -107,6 +109,7 @@ function stopExploration(accountId, detail = 'Exploration stopped') {
   if (task) {
     clearInterval(task.timer);
     stopControls(task.bot);
+    if (task.cellKey) explorationCoordinator.release(task.serverKey, task.dimensionKey, task.cellKey, accountId);
     explorationTasks.delete(accountId);
     if (task.ownsDiscovery) stopDiscovery(accountId, 'Exploration ended; its automatic discovery scan was stopped');
   }
@@ -167,12 +170,15 @@ async function startExploration(accountId, options = {}) {
   const origin = { x: bot.entity.position.x, y: standY(bot.entity.position.y), z: bot.entity.position.z };
   const task = {
     bot, origin, route: null, routeIndex: 1, goal: null, cellKey: null, ownsDiscovery: !discoveryWasRunning,
+    serverKey, dimensionKey,
     visited: persistedVisited, ring: 0, lastDistance: Infinity, lastProgressAt: Date.now(),
     stuckAttempts: 0, maxDistance: Math.max(32, Math.min(Number(options.maxDistance) || 128, 256)),
     radius: Math.max(6, Math.min(Number(options.radius) || 8, 16)), timer: null
   };
 
   function planNext() {
+    if (task.cellKey) explorationCoordinator.release(serverKey, dimensionKey, task.cellKey, accountId);
+    task.cellKey = null;
     const current = bot.entity && bot.entity.position;
     if (!current) return false;
     const travelled = Math.hypot(current.x - origin.x, current.z - origin.z);
@@ -180,14 +186,20 @@ async function startExploration(accountId, options = {}) {
       stopExploration(accountId, 'Exploration boundary reached; stopped safely');
       return false;
     }
+    const blockedCells = new Set([
+      ...task.visited,
+      ...explorationCoordinator.getCompleted(serverKey, dimensionKey),
+      ...explorationCoordinator.getReserved(serverKey, dimensionKey, accountId)
+    ]);
     const route = chooseExplorationRoute(current, (x, y, z) => readLoadedBlock(bot, x, y, z), {
-      radius: task.radius, visited: task.visited, maxNodes: 1800,
+      radius: task.radius, visited: blockedCells, maxNodes: 1800,
       boundaryOrigin: origin, maxDistance: Math.max(1, task.maxDistance - 1.5)
     });
     if (!route) {
       stopExploration(accountId, 'No safe route found in the currently loaded area; exploration paused');
       return false;
     }
+    if (!explorationCoordinator.reserve(serverKey, dimensionKey, route.cellKey, accountId)) return false;
     task.route = route.path;
     task.routeIndex = 1;
     task.goal = route.goal;
@@ -218,6 +230,12 @@ async function startExploration(accountId, options = {}) {
       stopExploration(accountId, 'Dimension changed; exploration stopped safely');
       return;
     }
+    if (task.cellKey && !explorationCoordinator.reserve(serverKey, dimensionKey, task.cellKey, accountId)) {
+      stopControls(bot);
+      task.route = null;
+      if (!planNext()) stopExploration(accountId, 'Another bot reserved this area; no other safe route is available');
+      return;
+    }
     if (Math.hypot(current.x - origin.x, current.z - origin.z) >= task.maxDistance - 0.75) {
       stopExploration(accountId, 'Exploration boundary reached; stopped safely');
       return;
@@ -225,7 +243,10 @@ async function startExploration(accountId, options = {}) {
     if (!task.route || task.routeIndex >= task.route.length) {
       if (task.cellKey) {
         task.visited.add(task.cellKey);
+        explorationCoordinator.markCompleted(serverKey, dimensionKey, task.cellKey);
+        explorationCoordinator.release(serverKey, dimensionKey, task.cellKey, accountId);
         explorationStore.markVisited(serverKey, dimensionKey, task.cellKey).catch(error => emitBotEvent(accountId, 'exploration-status', { explorationStatus: 'moving', detail: 'Progress save warning: ' + (error.message || String(error)) }));
+        task.cellKey = null;
       }
       if (!planNext()) return;
     }
@@ -236,7 +257,6 @@ async function startExploration(accountId, options = {}) {
       stopControls(bot);
       task.route = null;
       task.goal = null;
-      task.cellKey = null;
       if (!planNext()) return;
       return;
     }
@@ -262,7 +282,6 @@ async function startExploration(accountId, options = {}) {
         if (task.cellKey) task.visited.add(task.cellKey);
         task.route = null;
         task.goal = null;
-        task.cellKey = null;
         task.stuckAttempts = 0;
         if (!planNext()) return;
       } else {
