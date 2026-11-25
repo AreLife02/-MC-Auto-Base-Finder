@@ -603,6 +603,7 @@ function registerIpc() {
   ipcMain.handle('exploration:state', (_event, id) => getExplorationSnapshot(id));
   ipcMain.handle('exploration:stop', (_event, id) => { stopExploration(id, 'Stopped by user'); return true; });
   ipcMain.handle('rtp:start-discovery', (_event, id) => startRtpDiscovery(id));
+  ipcMain.handle('rtp:cancel', (_event, id) => rtpManager.cancelAccount(id));
   ipcMain.handle('discovery:start', (_event, id) => startDiscovery(id));
   ipcMain.handle('discovery:stop', (_event, id) => { stopDiscovery(id, 'Stopped by user'); return true; });
   ipcMain.handle('bot:start', (_event, id) => startBot(id));
