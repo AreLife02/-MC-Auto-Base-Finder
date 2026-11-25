@@ -62,3 +62,5 @@
 .target-type.moving{background:#273b25;color:#c4ed95}
 .target-type.recovering{background:#3b3424;color:#e6c77c}
 @media(max-width:1200px){.exploration-toolbar{align-items:flex-start;flex-direction:column}.exploration-metrics{gap:12px}}
+
+.map-route{fill:none;stroke:#f4d36f;stroke-width:2;stroke-dasharray:5 4;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
