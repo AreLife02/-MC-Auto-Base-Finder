@@ -21,6 +21,7 @@ const chatHistory = new Map();
 const reconnectAttempts = new Map();
 const reconnectTimers = new Map();
 const discoveryTimers = new Map();
+const discoveryGeneration = new Map();
 const discoveryBusy = new Set();
 const explorationTasks = new Map();
 const MAX_STORED_TARGETS = 10000;
@@ -44,8 +45,8 @@ const explorationCoordinator = createExplorationCoordinator();
 const readTargets = () => targetStore.read();
 const writeTargets = targets => targetStore.write(targets);
 
-async function scanAccountTargets(accountId) {
-  if (discoveryBusy.has(accountId)) return;
+async function scanAccountTargets(accountId, generation = discoveryGeneration.get(accountId)) {
+  if (generation !== discoveryGeneration.get(accountId) || discoveryBusy.has(accountId)) return;
   const session = sessions.get(accountId);
   if (!session || session.status !== 'online') {
     stopDiscovery(accountId, 'Bot is no longer online');
@@ -65,7 +66,9 @@ async function scanAccountTargets(accountId) {
     if (!account) throw new Error('Saved server profile was not found.');
     const found = scanLoadedTargets(session.bot, account, { maxDistance: 48 });
     if (!found.length) {
-      emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: 'No supported targets in the currently loaded area' });
+      if (generation === discoveryGeneration.get(accountId)) {
+        emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: 'No supported targets in the currently loaded area' });
+      }
       return;
     }
 
@@ -73,10 +76,13 @@ async function scanAccountTargets(accountId) {
     const knownKeys = new Set(stored.map(targetKey));
     const newlyFound = found.filter(item => !knownKeys.has(targetKey(item)));
     const updated = await targetStore.upsert(found);
+    if (generation !== discoveryGeneration.get(accountId)) return;
     emitBotEvent(accountId, 'discovery-targets', { targets: found, newCount: newlyFound.length, total: updated.length });
     emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: newlyFound.length ? `Found ${newlyFound.length} new target(s)` : `Area checked; ${found.length} known target(s) refreshed` });
   } catch (error) {
-    emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'error', detail: error.message || String(error) });
+    if (generation === discoveryGeneration.get(accountId)) {
+      emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'error', detail: error.message || String(error) });
+    }
   } finally {
     discoveryBusy.delete(accountId);
   }
@@ -86,6 +92,7 @@ function stopDiscovery(accountId, detail = 'Discovery stopped') {
   const timer = discoveryTimers.get(accountId);
   if (timer) clearInterval(timer);
   discoveryTimers.delete(accountId);
+  discoveryGeneration.set(accountId, (discoveryGeneration.get(accountId) || 0) + 1);
   // An in-flight scan clears its own busy flag in finally; keep it set here to prevent overlap.
   emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'stopped', detail });
 }
@@ -94,11 +101,13 @@ async function startDiscovery(accountId) {
   if (discoveryTimers.has(accountId)) return { started: true, alreadyRunning: true };
   const session = sessions.get(accountId);
   if (!session || session.status !== 'online') throw new Error('Connect this bot and wait until it is online before starting discovery.');
-  const timer = setInterval(() => scanAccountTargets(accountId), 8000);
+  const generation = (discoveryGeneration.get(accountId) || 0) + 1;
+  discoveryGeneration.set(accountId, generation);
+  const timer = setInterval(() => scanAccountTargets(accountId, generation), 8000);
   if (typeof timer.unref === 'function') timer.unref();
   discoveryTimers.set(accountId, timer);
   emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: 'Inspecting only blocks in the client-loaded area (48-block radius)' });
-  await scanAccountTargets(accountId);
+  await scanAccountTargets(accountId, generation);
   return { started: true, alreadyRunning: false };
 }
 
