@@ -61,4 +61,27 @@ describe('exploration startup coordination', () => {
     await expect(manager.start('', async () => true)).rejects.toThrow('Account id');
     await expect(manager.start('account-1', null)).rejects.toThrow('operation');
   });
+  it('cancels all pending startups during application shutdown', async () => {
+    const manager = createExplorationStartManager();
+    let releaseOne;
+    let releaseTwo;
+    const gateOne = new Promise(resolve => { releaseOne = resolve; });
+    const gateTwo = new Promise(resolve => { releaseTwo = resolve; });
+    const one = manager.start('one', async isCancelled => {
+      await gateOne;
+      return !isCancelled();
+    });
+    const two = manager.start('two', async isCancelled => {
+      await gateTwo;
+      return !isCancelled();
+    });
+    manager.cancelAll();
+    releaseOne();
+    releaseTwo();
+    await expect(one).resolves.toBe(false);
+    await expect(two).resolves.toBe(false);
+    expect(manager.isStarting('one')).toBe(false);
+    expect(manager.isStarting('two')).toBe(false);
+  });
+
 });
