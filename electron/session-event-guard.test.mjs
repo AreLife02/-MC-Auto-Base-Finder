@@ -11,16 +11,18 @@ describe('Mineflayer session event guard', () => {
     expect(canHandleSessionEvent(sessions, 'account-1', session)).toBe(true);
   });
 
-  it.each([
-    ['replaced', session => ({ ...session }), sessions => sessions.set('account-1', { id: 'replacement' })],
-    ['stopped', session => ({ ...session, stopRequested: true })],
-    ['kicked', session => ({ ...session, kicked: true })],
-    ['connection failed', session => ({ ...session, connectionFailed: true })]
-  ])('rejects late events after the session is %s', (_label, update) => {
+  it('rejects events from a replaced session', () => {
     const session = { stopRequested: false, kicked: false, connectionFailed: false };
+    const sessions = new Map([['account-1', { id: 'replacement' }]]);
+    expect(canHandleSessionEvent(sessions, 'account-1', session)).toBe(false);
+  });
+
+  it.each([
+    ['stopped', { stopRequested: true, kicked: false, connectionFailed: false }],
+    ['kicked', { stopRequested: false, kicked: true, connectionFailed: false }],
+    ['failed', { stopRequested: false, kicked: false, connectionFailed: true }]
+  ])('rejects late events after the session is %s', (_label, session) => {
     const sessions = new Map([['account-1', session]]);
-    const candidate = update(session);
-    if (candidate !== session) sessions.set('account-1', candidate);
     expect(canHandleSessionEvent(sessions, 'account-1', session)).toBe(false);
   });
 
