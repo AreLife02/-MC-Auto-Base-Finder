@@ -32,6 +32,14 @@ export default function Discovery({ accounts }: Props) {
     if (selectedId && !accounts.some(account => account.id === selectedId)) setSelectedId(accounts[0]?.id || '');
   }, [accounts, selectedId]);
 
+  useEffect(() => {
+    setBotPosition(null);
+    setBotDimension('');
+    setExplorationGoal(null);
+    setRoutePoints([]);
+    setVisitedCells(0);
+  }, [selectedId]);
+
   useEffect(() => window.mcFinder.onBotEvent(event => {
     if (event.accountId !== selectedId) return;
     if (event.type === 'discovery-targets' && event.targets?.length) {
@@ -56,6 +64,10 @@ export default function Discovery({ accounts }: Props) {
       setExplorationDetail(event.detail || '');
       if (event.explorationStatus === 'stopped') setRoutePoints([]);
       if (event.goal) setExplorationGoal(event.goal);
+    }
+    if (event.type === 'bot-position' && event.position) {
+      setBotPosition(event.position);
+      if (event.dimension) setBotDimension(event.dimension);
     }
     if (event.type === 'exploration-position' && event.position) {
       setBotPosition(event.position);
