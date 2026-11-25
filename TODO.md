@@ -87,9 +87,10 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 
 ## Additional lifecycle, recovery, and IPC hardening — awaiting CI verification
 
-- [x] Malformed persisted target, event, and exploration records cannot throw during normalization and prevent recovery writes.
-- [x] Added regression tests proving all three stores recover from malformed primary records, accept new writes, and retain the valid backup.
+- [x] Malformed persisted account, target, event, and exploration records cannot throw during normalization and prevent recovery writes.
+- [x] Added regression tests proving account, target, event, and exploration stores recover from malformed primary records, accept new writes, and retain the valid backup.
 - [x] Added flush-barrier tests for account, target, event, and exploration persistence queues.
+- [x] Account-profile persistence rejects a nonempty JSON array with no valid profile identifiers, recovers from its last valid backup, and does not overwrite that backup during recovery writes.
 - [x] Expanded server identity tests for IPv4, IPv6 literals, hostname case, trailing DNS dots, and explicit ports.
 - [x] Exploration startup is single-flight per account and supports cancellation during asynchronous preparation; owned discovery work is stopped if startup is cancelled or fails.
 - [x] Added tests for duplicate exploration starts, cancellation, account isolation, retry cleanup, and bulk cancellation.
