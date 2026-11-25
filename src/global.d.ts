@@ -12,7 +12,7 @@ declare global {
   }
   interface BotEvent {
     accountId: string;
-    type: 'status' | 'chat' | 'auth-code';
+    type: 'status' | 'chat' | 'auth-code' | 'discovery-targets' | 'discovery-status';
     status?: AccountProfile['status'];
     detail?: string;
     message?: string;
@@ -20,7 +20,22 @@ declare global {
     userCode?: string;
     verificationUri?: string;
     expiresIn?: number;
+    targets?: DiscoveryTarget[];
+    total?: number;
+    discoveryStatus?: 'scanning' | 'stopped' | 'error';
     at: string;
+  }
+  interface DiscoveryTarget {
+    accountId: string;
+    server: string;
+    dimension: string;
+    block: string;
+    type: 'spawner' | 'container' | 'shulker';
+    x: number;
+    y: number;
+    z: number;
+    firstSeen: string;
+    lastSeen: string;
   }
   interface ChatEntry {
     direction: 'incoming' | 'outgoing';
@@ -36,6 +51,9 @@ declare global {
       stopBot: (id: string) => Promise<boolean>;
       sendChat: (id: string, message: string) => Promise<boolean>;
       getChatHistory: (id: string) => Promise<ChatEntry[]>;
+      getTargets: () => Promise<DiscoveryTarget[]>;
+      startDiscovery: (id: string) => Promise<{ started: boolean; alreadyRunning: boolean }>;
+      stopDiscovery: (id: string) => Promise<boolean>;
       openMicrosoftLink: () => Promise<void>;
       copyText: (value: string) => Promise<boolean>;
       onBotEvent: (callback: (event: BotEvent) => void) => () => void;
