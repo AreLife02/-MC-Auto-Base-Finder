@@ -46,8 +46,9 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [~] Automated coverage for classification, loaded-world scanning, storage, deduplication, and repeated RTP scheduling/cancellation (local test-world integration remains outstanding)
 
 ## Phase 4 — Region analysis and map
-- [x] Group targets into server- and dimension-scoped horizontal regions
+- [x] Group nearby targets into server- and dimension-scoped bounded spatial clusters, including evidence across former fixed-cell boundaries
 - [x] Explainable heuristic region scores, category counts, and visible score reasons
+- [x] Bound cluster extent to prevent long chains of nearby targets from merging an unbounded area; keep deterministic ordering and coordinate deduplication
 - [x] Dedicated Base Finder ranked-region page
 - [x] Standalone server- and dimension-filtered coordinate map with live bot position and route
 - [x] Coordinate map for recorded targets, regions, bot position, and current route
@@ -132,11 +133,11 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Add a terminal-session event guard so late login, spawn, death, respawn, chat, and authentication-code events cannot revive a replaced, stopped, kicked, or failed Mineflayer session.
 - [x] Make RTP manager cleanup resilient to listener-removal errors and partial listener-registration failures; release only the task that owns the account slot.
 - [x] Add regression coverage for discovery radius filtering, duplicate-safe region scoring, terminal Mineflayer event guards, RTP cleanup failures, and loop restart after cancellation.
-- [ ] Execute the new and full automated test suites plus typecheck/build on the current HEAD. Latest available run `45702089221` on the discovery/RTP hardening revision failed with `runner_id: 0` and an empty step list; no test step ran. The Windows packaging job was skipped because Ubuntu verification never started.
+- [ ] Execute the new and full automated test suites plus typecheck/build on the current HEAD. Latest pre-clustering run `45702179874` on commit `cf41b3c8...` failed with an empty job step list; no test step ran. New spatial-clustering code and regression tests are also awaiting execution.
 - [ ] Verify current-HEAD Windows NSIS packaging and perform the eventual Minecraft server acceptance test after implementation is complete.
 
 ### Audit notes
 
 - Discovery remains strictly limited to the client-loaded world; the new radius check is defensive validation, not a mechanism for loading or requesting chunks.
-- Region scores remain heuristic leads, not proof of a player base. The current fixed 48-block grid can split evidence that lies across a cell boundary; replacing it with spatial clustering needs a separate algorithm decision and dedicated fixtures.
+- Region scores remain heuristic leads, not proof of a player base. Fixed grid cells were replaced with deterministic horizontal spatial clustering: nearby targets can cross the former 48-block boundary, while a 96-block maximum cluster span prevents long transitive chains from becoming one unbounded candidate. Dedicated boundary, separation, dimension/server isolation, and bounded-chain regression fixtures were added; CI execution is still pending.
 - RTP confirmation still depends on server-specific commands and a meaningful coordinate/dimension change. The loop does not issue a second RTP until the previous hop, load wait, and discovery scan have settled.
