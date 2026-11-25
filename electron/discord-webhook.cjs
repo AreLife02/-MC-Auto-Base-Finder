@@ -24,6 +24,7 @@ async function sendDiscordWebhook(url, event, fetchImpl = globalThis.fetch) {
   if (typeof fetchImpl !== 'function') throw new Error('HTTP delivery is unavailable in this runtime.');
   const response = await fetchImpl(validated, {
     method: 'POST',
+    redirect: 'error',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(buildDiscordPayload(event)),
     signal: AbortSignal.timeout(5000)
