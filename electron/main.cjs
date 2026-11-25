@@ -12,6 +12,7 @@ const { createExplorationCoordinator } = require('./exploration-coordinator.cjs'
 const { createAccountStore } = require('./account-store.cjs');
 const { shutdownSessions } = require('./session-shutdown.cjs');
 const { createSessionLifecycle } = require('./session-lifecycle.cjs');
+const { createSessionStartManager } = require('./session-start-manager.cjs');
 const { createRtpManager, validateRtpCommand } = require('./rtp-manager.cjs');
 const { waitForLoadedArea } = require('./world-readiness.cjs');
 const { createEventStore } = require('./event-store.cjs');
@@ -21,6 +22,7 @@ const { toPublicAccount } = require('./account-profile.cjs');
 const isDev = !app.isPackaged;
 let mainWindow;
 const sessionLifecycle = createSessionLifecycle();
+const sessionStartManager = createSessionStartManager();
 const rtpManager = createRtpManager();
 const sessions = new Map();
 const accountStatuses = new Map();
@@ -212,6 +214,7 @@ async function startRtpDiscovery(accountId) {
   if (!session || session.status !== 'online' || !session.bot.entity) throw new Error('Connect this bot and wait until it is online before requesting RTP.');
   const accounts = await readAccounts();
   sessionLifecycle.assertCanStart();
+  if (isCancelled()) throw new Error('Bot startup was cancelled.');
   const account = accounts.find(item => item.id === accountId);
   if (!account) throw new Error('Saved server profile was not found.');
   const command = validateRtpCommand(account.rtpCommand);
@@ -524,7 +527,11 @@ function scheduleReconnect(accountId) {
   reconnectTimers.set(accountId, timer);
 }
 
-async function startBot(accountId) {
+function startBot(accountId) {
+  return sessionStartManager.start(accountId, isCancelled => startBotInternal(accountId, isCancelled));
+}
+
+async function startBotInternal(accountId, isCancelled) {
   sessionLifecycle.assertCanStart();
   clearReconnect(accountId);
   const accounts = await readAccounts();
@@ -536,6 +543,8 @@ async function startBot(accountId) {
   const authDirectory = authCacheDir(accountId);
   await fs.mkdir(authDirectory, { recursive: true });
   sessionLifecycle.assertCanStart();
+  if (isCancelled()) throw new Error('Bot startup was cancelled.');
+  if (sessions.has(accountId)) return { started: true, alreadyRunning: true };
   setAccountStatus(accountId, 'connecting', 'Starting Microsoft device-code authentication');
 
   let bot;
@@ -630,6 +639,7 @@ async function startBot(accountId) {
 }
 
 async function stopBot(accountId) {
+  sessionStartManager.cancel(accountId);
   cancelRtpDiscovery(accountId);
   stopExploration(accountId, 'Stopped by user');
   stopDiscovery(accountId, 'Stopped by user');
