@@ -102,7 +102,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] RTP discovery remains bound to the bot session that started it; RTP command changes cancel the active loop before the new command is persisted.
 - [x] Added a regression test proving concurrent upserts report a shared new target only once.
 - [ ] Run the full automated test suite and Windows packaging on the current branch HEAD.
-- [ ] Confirm a workflow run actually executes steps for the current HEAD; run `45698059493` on head `faf9c44` failed with `runner_id: 0`, an empty job step list, and no job log. Retry attempt 2 also failed before steps started. This is a GitHub runner/dispatch failure, not a source-code test result.
+- [ ] Confirm the new split workflow executes its Ubuntu verification job and the dependent Windows packaging job on the current HEAD. Previous Windows-only runs (including `45698213789`) failed with an empty job step list and no artifact before runner assignment; retries also failed before steps started. This is not a source-code test result.
 
 ## Latest branch hardening — awaiting CI verification
 
@@ -111,7 +111,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [~] Normalize DNS hostname case and trailing root dots in UI filters; restrict high-priority Discord alerts to the profile's own server.
 - [~] Keep the newest observation when canonical target identities collide; recover from a nonempty but wholly invalid primary target/event/exploration array without overwriting a valid backup.
 - [~] Flush queued account, target, event-history, and exploration-progress writes before the application exits; bounded discovery-scan wait and repeated-quit protection are implemented.
-- [ ] Re-run Windows CI successfully on the current branch head before treating these changes as build-verified.
+- [ ] Verify the Ubuntu test/build job and Windows NSIS packaging job separately on the current branch head; no current-head artifact is verified.
 
 ## Safety invariants
 - Never access hidden or unloaded chunks.
