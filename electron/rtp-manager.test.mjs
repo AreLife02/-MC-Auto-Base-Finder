@@ -45,6 +45,18 @@ describe('configurable RTP manager', () => {
     await expect(pending).resolves.toMatchObject({ dimensionChanged: true, dimension: 'minecraft:the_nether' });
   });
 
+  it('rejects a death event instead of treating respawn movement as RTP', async () => {
+    const manager = createRtpManager();
+    const bot = fakeBot();
+    const pending = manager.start('a', bot, '/rtp');
+    const assertion = expect(pending).rejects.toThrow('Bot died');
+    bot.entity.position = { x: 100, y: 64, z: 100 };
+    bot.emit('death');
+    await assertion;
+    expect(manager.has('a')).toBe(false);
+    expect(bot.listenerCount('death')).toBe(0);
+  });
+
   it('times out without a teleport and allows retry', async () => {
     vi.useFakeTimers();
     try {
