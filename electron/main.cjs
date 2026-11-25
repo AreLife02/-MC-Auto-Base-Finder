@@ -115,15 +115,19 @@ function stopExploration(accountId, detail = 'Exploration stopped') {
 
 function getExplorationSnapshot(accountId) {
   const task = explorationTasks.get(accountId);
-  if (!task) return {
-    explorationStatus: 'stopped',
-    detail: 'Exploration is stopped.',
-    position: null,
-    goal: null,
-    visitedCells: 0,
-    route: [],
-    dimension: null
-  };
+  const session = sessions.get(accountId);
+  if (!task) {
+    const position = session && session.bot.entity && session.bot.entity.position;
+    return {
+      explorationStatus: 'stopped',
+      detail: 'Exploration is stopped.',
+      position: position ? { x: position.x, y: position.y, z: position.z } : null,
+      goal: null,
+      visitedCells: 0,
+      route: [],
+      dimension: session && session.bot.game && session.bot.game.dimension ? String(session.bot.game.dimension) : null
+    };
+  }
   const position = task.bot.entity && task.bot.entity.position;
   return {
     explorationStatus: 'moving',
@@ -427,6 +431,11 @@ async function startBot(accountId) {
     clearReconnect(accountId, true);
     session.status = 'online';
     setAccountStatus(accountId, 'online', 'Connected and spawned');
+    const position = bot.entity && bot.entity.position;
+    if (position) emitBotEvent(accountId, 'bot-position', {
+      position: { x: position.x, y: position.y, z: position.z },
+      dimension: bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown'
+    });
   });
   bot.on('message', message => pushChat(accountId, 'incoming', message.toString()));
   bot.on('kicked', reason => {
