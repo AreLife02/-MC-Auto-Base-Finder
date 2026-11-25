@@ -15,6 +15,10 @@ function accountFile() {
   return path.join(app.getPath('userData'), 'accounts.json');
 }
 
+function authCacheDir(accountId) {
+  return path.join(app.getPath('userData'), 'auth-cache', accountId);
+}
+
 async function readAccounts() {
   try {
     const raw = await fs.readFile(accountFile(), 'utf8');
@@ -60,7 +64,8 @@ async function startBot(accountId) {
   if (!account) throw new Error('Saved account profile was not found.');
   if (sessions.has(accountId)) return { started: true, alreadyRunning: true };
 
-  await fs.mkdir(path.join(app.getPath('userData'), 'auth-cache'), { recursive: true });
+  const authDirectory = authCacheDir(accountId);
+  await fs.mkdir(authDirectory, { recursive: true });
   setAccountStatus(accountId, 'connecting', 'Starting Microsoft device-code authentication');
 
   let bot;
@@ -70,7 +75,7 @@ async function startBot(accountId) {
       port: account.port,
       username: account.id,
       auth: 'microsoft',
-      profilesFolder: path.join(app.getPath('userData'), 'auth-cache'),
+      profilesFolder: authDirectory,
       version: account.version,
       onMsaCode: data => emitBotEvent(accountId, 'auth-code', {
         userCode: data.user_code,
@@ -149,6 +154,7 @@ function registerIpc() {
     await writeAccounts(accounts.filter(account => account.id !== id));
     accountStatuses.delete(id);
     chatHistory.delete(id);
+    await fs.rm(authCacheDir(id), { recursive: true, force: true });
     return true;
   });
   ipcMain.handle('bot:start', (_event, id) => startBot(id));
