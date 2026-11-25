@@ -102,7 +102,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] RTP discovery remains bound to the bot session that started it; RTP command changes cancel the active loop before the new command is persisted.
 - [x] Added a regression test proving concurrent upserts report a shared new target only once.
 - [ ] Run the full automated test suite and Windows packaging on the current branch HEAD.
-- [ ] Confirm a workflow run actually executes steps for the current HEAD; run `45697221664` on head `4783064` failed with an empty job step list and no job log. Its retry also failed before steps started. This is not a source-code test result.
+- [ ] Confirm a workflow run actually executes steps for the current HEAD; run `45698059493` on head `faf9c44` failed with `runner_id: 0`, an empty job step list, and no job log. Retry attempt 2 also failed before steps started. This is a GitHub runner/dispatch failure, not a source-code test result.
 
 ## Latest branch hardening — awaiting CI verification
 
