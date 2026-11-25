@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import BotManager from './BotManager';
 import { validateAccountInput } from '../lib/validation';
 
 type Page = 'Dashboard' | 'Accounts' | 'Bot Manager' | 'Discovery' | 'Base Finder' | 'Map' | 'Notifications' | 'History' | 'Settings';
@@ -23,14 +24,14 @@ function App() {
   const [error, setError] = useState('');
   const [form, setForm] = useState({ name: '', host: '', port: '25565', version: '1.21.11' });
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     if (!window.mcFinder) return;
     setAccounts(await window.mcFinder.listAccounts());
-  };
+  }, []);
   useEffect(() => {
     refresh().catch(e => setError(String(e)));
     window.mcFinder?.getAppInfo().then(setAppInfo).catch(() => undefined);
-  }, []);
+  }, [refresh]);
 
   const onlineCount = useMemo(() => accounts.filter(a => a.status === 'online').length, [accounts]);
   async function addAccount(event: FormEvent) {
@@ -75,6 +76,7 @@ function App() {
           </div>
           <div className="notice"><strong>Connection layer is next.</strong> Profiles are saved locally. Bot login, Microsoft authentication, chat, and live status are not enabled in this build.</div>
         </section> :
+        page === 'Bot Manager' ? <BotManager accounts={accounts} onRefresh={refresh} onGoAccounts={() => setPage('Accounts')} /> :
         <ComingSoon page={page} />}
       </div>
       <footer className="statusbar"><span><i /> ALL SYSTEMS IDLE</span><span>{appInfo ? `APP v${appInfo.version} · ${appInfo.platform.toUpperCase()}` : 'DESKTOP PREVIEW'} <b>·</b> MINECRAFT JAVA 1.21.11 TARGET</span></footer>
