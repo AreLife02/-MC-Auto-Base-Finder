@@ -11,21 +11,25 @@ function targetKey(target) {
 }
 
 function normalizeTarget(target) {
-  if (!target || typeof target !== 'object') return null;
-  const type = VALID_TYPES.has(target.type) ? target.type : null;
-  const coordinates = ['x', 'y', 'z'].map(key => Number(target[key]));
-  if (!type || !target.server || !target.dimension || coordinates.some(value => !Number.isFinite(value))) return null;
-  const [x, y, z] = coordinates.map(Math.floor);
-  const now = new Date().toISOString();
-  return {
-    accountId: String(target.accountId || ''),
-    server: normalizeServer(target.server),
-    dimension: String(target.dimension),
-    block: String(target.block || type).slice(0, 64),
-    type, x, y, z,
-    firstSeen: validDate(target.firstSeen) || now,
-    lastSeen: validDate(target.lastSeen) || now
-  };
+  try {
+    if (!target || typeof target !== 'object' || Array.isArray(target)) return null;
+    const type = VALID_TYPES.has(target.type) ? target.type : null;
+    const coordinates = ['x', 'y', 'z'].map(key => Number(target[key]));
+    if (!type || !target.server || !target.dimension || coordinates.some(value => !Number.isFinite(value))) return null;
+    const [x, y, z] = coordinates.map(Math.floor);
+    const now = new Date().toISOString();
+    return {
+      accountId: String(target.accountId || ''),
+      server: normalizeServer(target.server),
+      dimension: String(target.dimension),
+      block: String(target.block || type).slice(0, 64),
+      type, x, y, z,
+      firstSeen: validDate(target.firstSeen) || now,
+      lastSeen: validDate(target.lastSeen) || now
+    };
+  } catch {
+    return null;
+  }
 }
 
 function validDate(value) {
