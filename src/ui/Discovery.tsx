@@ -10,7 +10,7 @@ export default function Discovery({ accounts }: Props) {
   const [status, setStatus] = useState<'scanning' | 'stopped' | 'error'>('stopped');
   const [detail, setDetail] = useState('Connect a bot before starting discovery.');
   const [busy, setBusy] = useState(false);
-  const [rtpStatus, setRtpStatus] = useState<'idle' | 'waiting' | 'success' | 'error'>('idle');
+  const [rtpStatus, setRtpStatus] = useState<'idle' | 'waiting' | 'running' | 'success' | 'error'>('idle');
   const [rtpDetail, setRtpDetail] = useState('Configure a server command in Settings to use RTP.');
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -145,8 +145,8 @@ export default function Discovery({ accounts }: Props) {
     setRtpDetail('Waiting for the server to confirm the teleport.');
     try {
       await window.mcFinder.startRtpDiscovery(selectedId);
-      setRtpStatus('success');
-      setRtpDetail('Teleport confirmed. Discovery is running at the new location.');
+      setRtpStatus('running');
+      setRtpDetail('First teleport confirmed. Discovery is continuing; another RTP is scheduled every 30 seconds.');
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setRtpStatus(message.toLowerCase().includes('cancelled') ? 'idle' : 'error');
@@ -211,7 +211,7 @@ export default function Discovery({ accounts }: Props) {
       <div className="discovery-state"><span className={'state-dot ' + status} /><div><strong>{status === 'scanning' ? 'Scanning loaded area' : status === 'error' ? 'Discovery error' : 'Discovery stopped'}</strong><small>{detail}</small></div></div>
       {status === 'scanning' ? <button className="secondary-button" disabled={busy} onClick={stop}>{busy ? 'Please wait…' : 'Stop discovery'}</button> :
         <button className="primary-button" disabled={!selected || selected.status !== 'online' || busy} onClick={start}>{busy ? 'Starting…' : 'Start discovery'}</button>}
-      <button className="secondary-button" disabled={rtpStatus === 'waiting' ? false : (!selected || selected.status !== 'online' || !selected.rtpCommand || busy)} onClick={rtpStatus === 'waiting' ? cancelRtp : startRtpDiscovery}>{rtpStatus === 'waiting' ? 'Cancel RTP' : 'RTP + scan'}</button>
+      <button className="secondary-button" disabled={rtpStatus === 'waiting' || rtpStatus === 'running' ? false : (!selected || selected.status !== 'online' || !selected.rtpCommand || busy)} onClick={rtpStatus === 'waiting' || rtpStatus === 'running' ? cancelRtp : startRtpDiscovery}>{rtpStatus === 'waiting' || rtpStatus === 'running' ? 'Stop RTP loop' : 'Start RTP loop'}</button>
       <div className={'notice ' + (rtpStatus === 'error' ? 'error-banner' : '')}><strong>RTP:</strong> {rtpDetail}</div>
     </div>
     <div className="panel exploration-panel">
