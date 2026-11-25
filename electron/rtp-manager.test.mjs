@@ -151,3 +151,4 @@ describe('configurable RTP manager', () => {
     expect(bot.listenerCount('spawn')).toBe(0);
     expect(bot.listenerCount('respawn')).toBe(0);
   });
+});
