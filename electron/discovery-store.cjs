@@ -3,9 +3,10 @@ const path = require('node:path');
 
 const MAX_TARGETS = 10000;
 const VALID_TYPES = new Set(['spawner', 'shulker', 'container']);
+const { normalizeServer } = require('./discovery.cjs');
 
 function targetKey(target) {
-  return [target.server, target.dimension, target.x, target.y, target.z].join(':');
+  return [normalizeServer(target.server), target.dimension, target.x, target.y, target.z].join(':');
 }
 
 function normalizeTarget(target) {
@@ -17,7 +18,7 @@ function normalizeTarget(target) {
   const now = new Date().toISOString();
   return {
     accountId: String(target.accountId || ''),
-    server: String(target.server),
+    server: normalizeServer(target.server),
     dimension: String(target.dimension),
     block: String(target.block || type).slice(0, 64),
     type, x, y, z,
