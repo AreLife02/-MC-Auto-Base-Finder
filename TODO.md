@@ -10,7 +10,8 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [~] Optional per-profile Discord webhook delivery with Windows safeStorage encryption (live delivery and Windows secure-storage acceptance remain unverified)
 - [x] Electron main process with context isolation, sandbox, and scoped preload bridge
 - [x] React + TypeScript desktop UI and navigation
-- [x] Dashboard and local account profile management
+- [x] Dashboard with live target/region counts and recent event feed
+- [x] Local account profile management
 - [x] Local persistence for account profiles
 - [x] Serialized account-profile updates with atomic writes and valid-backup recovery
 - [~] CI dependency installation, typecheck, automated tests, renderer build, and Windows NSIS packaging (must be green on the latest commit)
@@ -37,6 +38,8 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 ## Phase 4 — Region analysis and map
 - [x] Group targets into server- and dimension-scoped horizontal regions
 - [x] Explainable heuristic region scores, category counts, and visible score reasons
+- [x] Dedicated Base Finder ranked-region page
+- [x] Standalone server- and dimension-filtered coordinate map with live bot position and route
 - [x] Coordinate map for recorded targets, regions, bot position, and current route
 - [~] Large-world map performance and visual usability under realistic data volumes
 - [x] Canonical server identity across DNS hostname case variants and legacy discovery records
