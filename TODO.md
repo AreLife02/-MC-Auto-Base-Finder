@@ -12,10 +12,10 @@ Status labels: `[x]` implemented in source, `[ ]` not implemented, `[~]` partial
 - [ ] Verify first installer on the user's Windows 11 PC
 
 ## Phase 2 — Account and bot management
-- [ ] Mineflayer connection adapter for one bot
-- [ ] Connection lifecycle and safe shutdown
-- [ ] Per-account chat and command input
-- [ ] Microsoft authentication flow without exposing tokens to renderer
+- [~] Mineflayer connection adapter for one bot (implemented in source; integration test pending)
+- [~] Connection lifecycle and safe shutdown (implemented in source; runtime verification pending)
+- [~] Per-account chat and command input (implemented in source; runtime verification pending)
+- [~] Microsoft device-code authentication with tokens cached under local app data; credentials stay out of renderer
 - [ ] Reconnect policy with bounded exponential backoff
 
 ## Phase 3 — Permitted discovery
