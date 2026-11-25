@@ -1,0 +1,120 @@
+import { useEffect, useMemo, useState } from 'react';
+
+type Page = 'Dashboard' | 'Accounts' | 'Bot Manager' | 'Discovery' | 'Base Finder' | 'Map' | 'Notifications' | 'History' | 'Settings';
+const navigation: { label: Page; icon: string; group: string }[] = [
+  { label: 'Dashboard', icon: '◫', group: 'WORKSPACE' },
+  { label: 'Accounts', icon: '◎', group: 'WORKSPACE' },
+  { label: 'Bot Manager', icon: '◈', group: 'WORKSPACE' },
+  { label: 'Discovery', icon: '⌖', group: 'INTELLIGENCE' },
+  { label: 'Base Finder', icon: '◇', group: 'INTELLIGENCE' },
+  { label: 'Map', icon: '▦', group: 'INTELLIGENCE' },
+  { label: 'Notifications', icon: '♧', group: 'SYSTEM' },
+  { label: 'History', icon: '◷', group: 'SYSTEM' },
+  { label: 'Settings', icon: '⚙', group: 'SYSTEM' }
+];
+
+function App() {
+  const [page, setPage] = useState<Page>('Dashboard');
+  const [accounts, setAccounts] = useState<AccountProfile[]>([]);
+  const [appInfo, setAppInfo] = useState<{ version: string; platform: string; packaged: boolean } | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [form, setForm] = useState({ name: '', host: '', port: '25565', version: '1.21.11' });
+
+  const refresh = async () => {
+    if (!window.mcFinder) return;
+    setAccounts(await window.mcFinder.listAccounts());
+  };
+  useEffect(() => {
+    refresh().catch(e => setError(String(e)));
+    window.mcFinder?.getAppInfo().then(setAppInfo).catch(() => undefined);
+  }, []);
+
+  const onlineCount = useMemo(() => accounts.filter(a => a.status === 'online').length, [accounts]);
+  async function addAccount(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true); setError('');
+    try {
+      await window.mcFinder.addAccount({ name: form.name, host: form.host, port: Number(form.port), version: form.version });
+      await refresh();
+      setForm({ name: '', host: '', port: '25565', version: '1.21.11' });
+      setShowAdd(false);
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  }
+  async function removeAccount(id: string) {
+    if (!window.confirm('Remove this saved account profile?')) return;
+    await window.mcFinder.removeAccount(id);
+    await refresh();
+  }
+
+  const grouped = ['WORKSPACE', 'INTELLIGENCE', 'SYSTEM'];
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <div className="brand"><div className="brand-mark">⌖</div><div><strong>MC <span>FINDER</span></strong><small>DESKTOP CONTROL</small></div></div>
+      <div className="server-pill"><i /> LOCAL WORKSPACE <span>v0.1</span></div>
+      <nav>{grouped.map(group => <div className="nav-group" key={group}><div className="nav-label">{group}</div>{navigation.filter(n => n.group === group).map(item =>
+        <button key={item.label} className={page === item.label ? 'nav-item active' : 'nav-item'} onClick={() => setPage(item.label)}><span className="nav-icon">{item.icon}</span>{item.label}{item.label === 'Accounts' && accounts.length > 0 && <em>{accounts.length}</em>}</button>
+      )}</div>)}</nav>
+      <div className="sidebar-bottom"><div className="avatar">AF</div><div className="profile"><strong>Local operator</strong><small>Personal workspace</small></div><span className="more">···</span></div>
+    </aside>
+    <main className="main-area">
+      <header className="topbar"><div className="crumb">MC FINDER <span>/</span> {page.toUpperCase()}</div><div className="top-actions"><span className="connection"><i /> LOCAL ONLY</span><button className="icon-button" title="Notifications" onClick={() => setPage('Notifications')}>♧</button><div className="top-avatar">A</div></div></header>
+      <div className="page-content">
+        {page === 'Dashboard' ? <Dashboard accounts={accounts} onlineCount={onlineCount} onAdd={() => { setPage('Accounts'); setShowAdd(true); }} /> :
+        page === 'Accounts' ? <section>
+          <div className="page-heading"><div><div className="eyebrow">CONNECTION PROFILES</div><h1>Accounts</h1><p>Manage saved Minecraft server profiles on this device.</p></div><button className="primary-button" onClick={() => setShowAdd(true)}>＋ Add account</button></div>
+          {error && <div className="error-banner">{error}</div>}
+          <div className="panel"><div className="panel-head"><div><h3>Saved profiles</h3><p>{accounts.length} profile{accounts.length === 1 ? '' : 's'} stored locally</p></div><span className="subtle-tag">LOCAL STORAGE</span></div>
+            {accounts.length === 0 ? <div className="empty-state"><div className="empty-icon">◎</div><h3>No accounts yet</h3><p>Add a server profile to prepare your first connection.</p><button className="secondary-button" onClick={() => setShowAdd(true)}>Add first account</button></div> :
+              <div className="account-list">{accounts.map(a => <div className="account-row" key={a.id}><div className="account-avatar">{a.name.slice(0,1).toUpperCase()}</div><div className="account-main"><strong>{a.name}</strong><small>{a.host}:{a.port} · Java {a.version}</small></div><span className="status offline">● Not connected</span><button className="text-button danger" onClick={() => removeAccount(a.id)}>Remove</button></div>)}</div>}
+          </div>
+          <div className="notice"><strong>Connection layer is next.</strong> Profiles are saved locally. Bot login, Microsoft authentication, chat, and live status are not enabled in this build.</div>
+        </section> :
+        <ComingSoon page={page} />}
+      </div>
+      <footer className="statusbar"><span><i /> ALL SYSTEMS IDLE</span><span>{appInfo ? `APP v${appInfo.version} · ${appInfo.platform.toUpperCase()}` : 'DESKTOP PREVIEW'} <b>·</b> MINECRAFT JAVA 1.21.11 TARGET</span></footer>
+    </main>
+    {showAdd && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowAdd(false); }}><form className="modal" onSubmit={addAccount}><div className="modal-head"><div><div className="eyebrow">NEW PROFILE</div><h2>Add account</h2></div><button type="button" className="close-button" onClick={() => setShowAdd(false)}>×</button></div>
+      <label>Profile name<input required maxLength={40} placeholder="My survival account" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
+      <label>Server address<input required placeholder="play.example.net" value={form.host} onChange={e => setForm({ ...form, host: e.target.value })} /></label>
+      <div className="form-grid"><label>Port<input required type="number" min="1" max="65535" value={form.port} onChange={e => setForm({ ...form, port: e.target.value })} /></label><label>Java version<input required value={form.version} onChange={e => setForm({ ...form, version: e.target.value })} /></label></div>
+      <p className="form-note">This saves connection details only. No password or Microsoft token is requested or stored here.</p>
+      {error && <div className="error-banner">{error}</div>}
+      <div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setShowAdd(false)}>Cancel</button><button className="primary-button" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div>
+    </form></div>}
+  </div>;
+}
+
+function Dashboard({ accounts, onlineCount, onAdd }: { accounts: AccountProfile[]; onlineCount: number; onAdd: () => void }) {
+  return <section>
+    <div className="welcome-row"><div><div className="eyebrow">OVERVIEW / WEDNESDAY, NOVEMBER 25</div><h1>Command center</h1><p>Your Minecraft discovery workspace at a glance.</p></div><button className="primary-button" onClick={onAdd}>＋ Add account</button></div>
+    <div className="hero-panel"><div className="hero-copy"><div className="live-label"><i /> PROJECT INITIALIZED</div><h2>Find what matters.<br/><span>Know where to look.</span></h2><p>A lightweight local control center for your Minecraft accounts and permitted world discovery.</p><button className="hero-button" onClick={onAdd}>Set up your first account <span>→</span></button></div><div className="hero-art"><div className="radar radar-one" /><div className="radar radar-two" /><div className="radar-core">⌖</div><span className="radar-dot dot-a" /><span className="radar-dot dot-b" /><span className="radar-dot dot-c" /><div className="radar-caption">SCANNING MODULE <b>STANDBY</b></div></div><div className="hero-grid" /></div>
+    <div className="stats-grid">
+      <Stat label="SAVED ACCOUNTS" value={accounts.length.toString().padStart(2, '0')} detail="Local profiles" icon="◎" />
+      <Stat label="ACTIVE BOTS" value={onlineCount.toString().padStart(2, '0')} detail="Connection layer pending" icon="◈" />
+      <Stat label="DISCOVERED TARGETS" value="—" detail="Discovery not enabled" icon="◇" />
+      <Stat label="WORLD COVERAGE" value="—" detail="No scan data yet" icon="▦" />
+    </div>
+    <div className="dashboard-grid"><div className="panel"><div className="panel-head"><div><h3>Workspace activity</h3><p>Latest local project events</p></div><span className="subtle-tag">LIVE FEED</span></div><div className="activity-empty"><div className="activity-line"><span className="activity-dot green" /><div><strong>Desktop workspace initialized</strong><small>Application foundation ready</small></div><time>NOW</time></div><div className="activity-line"><span className="activity-dot blue" /><div><strong>Discovery engine awaiting setup</strong><small>No world data has been scanned</small></div><time>—</time></div></div></div>
+      <div className="panel system-panel"><div className="panel-head"><div><h3>System overview</h3><p>Local runtime status</p></div><span className="subtle-tag">DEVICE</span></div><div className="system-row"><span>Desktop shell</span><b className="good">READY</b></div><div className="system-row"><span>Account storage</span><b className="good">READY</b></div><div className="system-row"><span>Minecraft connection</span><b className="pending">PENDING</b></div><div className="system-row"><span>Discovery scanner</span><b className="pending">PENDING</b></div></div></div>
+  </section>;
+}
+function Stat({ label, value, detail, icon }: { label: string; value: string; detail: string; icon: string }) {
+  return <div className="stat-card"><div className="stat-top"><span>{label}</span><i>{icon}</i></div><strong>{value}</strong><small>{detail}</small></div>;
+}
+function ComingSoon({ page }: { page: Page }) {
+  const descriptions: Record<Page, string> = {
+    Dashboard: '', Accounts: '', 'Bot Manager': 'Connection lifecycle, chat, and per-bot controls will appear here after the single-bot adapter is implemented.',
+    Discovery: 'Chunk-aware inspection of block data actually sent to the client, only where server rules permit it.',
+    'Base Finder': 'A searchable, de-duplicated registry of discovered spawners, chests, shulkers, and custom targets.',
+    Map: 'A world view for verified positions and loaded client-side data. No hidden or unloaded chunks.',
+    Notifications: 'In-app alerts and optional Discord webhook delivery for newly recorded targets.',
+    History: 'A durable timeline of bot sessions, discoveries, reconnects, and errors.',
+    Settings: 'Application preferences, performance limits, privacy, and server-rule safeguards.'
+  };
+  return <section><div className="page-heading"><div><div className="eyebrow">PROJECT MODULE</div><h1>{page}</h1><p>{descriptions[page]}</p></div></div><div className="panel coming-panel"><div className="coming-symbol">⌁</div><span className="subtle-tag">NOT IMPLEMENTED</span><h2>{page} module is in the roadmap</h2><p>This section is intentionally marked as pending. It will be enabled only when its underlying feature is implemented and tested.</p></div></section>;
+}
+
+export default App;
