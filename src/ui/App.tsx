@@ -80,6 +80,7 @@ function App() {
         page === 'Bot Manager' ? <BotManager accounts={accounts} onRefresh={refresh} onGoAccounts={() => setPage('Accounts')} /> :
         page === 'Discovery' ? <Discovery accounts={accounts} /> :
         page === 'Settings' ? <Settings accounts={accounts} onRefresh={refresh} /> :
+        page === 'Notifications' || page === 'History' ? <EventLog page={page} /> :
         <ComingSoon page={page} />}
       </div>
       <footer className="statusbar"><span><i /> ALL SYSTEMS IDLE</span><span>{appInfo ? `APP v${appInfo.version} · ${appInfo.platform.toUpperCase()}` : 'DESKTOP PREVIEW'} <b>·</b> MINECRAFT JAVA 1.21.11 TARGET</span></footer>
@@ -142,6 +143,42 @@ function Settings({ accounts, onRefresh }: { accounts: AccountProfile[]; onRefre
       {message && <div className={message.includes('saved') ? 'notice' : 'error-banner'}>{message}</div>}
     </form>
     <div className="notice"><strong>Safety:</strong> Configure RTP only on servers that explicitly allow bot commands and discovery. The application does not attempt to bypass server restrictions.</div>
+  </section>;
+}
+
+function EventLog({ page }: { page: 'Notifications' | 'History' }) {
+  const [events, setEvents] = useState<AppEvent[]>([]);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    window.mcFinder.getEvents({ limit: 500 }).then(items => {
+      if (active) setEvents(items);
+    }).catch(reason => {
+      if (active) setError(reason instanceof Error ? reason.message : String(reason));
+    });
+    const unsubscribe = window.mcFinder.onAppEvent(event => {
+      setEvents(current => [event, ...current.filter(item => item.id !== event.id)].slice(0, 500));
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const heading = page === 'Notifications' ? 'Notifications' : 'Activity history';
+  return <section>
+    <div className="page-heading"><div><div className="eyebrow">LOCAL EVENT FEED</div><h1>{heading}</h1><p>Persistent events from bot connections, discoveries, and RTP operations on this device.</p></div><span className="subtle-tag">{events.length} EVENTS</span></div>
+    <div className="panel">
+      <div className="panel-head"><div><h3>{page === 'Notifications' ? 'Recent notifications' : 'Recent activity'}</h3><p>Newest events appear first. Sensitive-looking values are redacted before storage.</p></div><span className="subtle-tag">LOCAL ONLY</span></div>
+      {error && <div className="error-banner">{error}</div>}
+      {events.length === 0 ? <div className="empty-state"><div className="empty-icon">◷</div><h3>No events recorded</h3><p>Bot connection and discovery activity will appear here.</p></div> :
+        <div className="activity-empty">{events.map(event => <div className="activity-line" key={event.id}>
+          <span className={'activity-dot ' + (event.level === 'success' ? 'green' : event.level === 'error' ? 'red' : event.level === 'warning' ? 'amber' : 'blue')} />
+          <div><strong>{event.title}</strong><small>{event.detail || event.type}{event.accountId ? ' · Profile ' + event.accountId.slice(0, 8) : ''}</small></div>
+          <time>{new Date(event.at).toLocaleString()}</time>
+        </div>)}</div>}
+    </div>
   </section>;
 }
 
