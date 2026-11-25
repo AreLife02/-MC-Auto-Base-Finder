@@ -5,7 +5,7 @@ const { randomUUID } = require('node:crypto');
 const MAX_CELLS = 100000;
 
 function validCellKey(value) {
-  return typeof value === 'string' && /^-?\\d+,-?\\d+$/.test(value);
+  return typeof value === 'string' && /^-?\d+,-?\d+$/.test(value);
 }
 
 function normalizeRecord(record) {
