@@ -29,14 +29,14 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [~] Safe shutdown and cleanup across disconnect, stop, and app close, including bounded waiting for bot end events (runtime soak testing remains)
 
 ## Phase 3 — Permitted discovery and data
-- [~] Per-profile configurable RTP command, teleport confirmation, loaded-area wait, and scan handoff (live server command compatibility remains unverified)
+- [x] Per-profile configurable RTP command with a continuous 30-second RTP → teleport confirmation → loaded-area wait → discovery scan loop; loop is single-flight per bot and supports cancellation (live server command compatibility remains unverified)
 - [x] Inspect only blocks already present in the connected client's loaded-world representation
 - [x] Detect spawners, chests, trapped chests, barrels, and shulker boxes
 - [x] Periodic discovery scan with a bounded radius
 - [x] Local target registry with coordinate deduplication and first/last-seen tracking
 - [x] Search and filter recorded targets
 - [x] Share server-scoped discoveries across bot profiles and paginate the target list
-- [~] Automated coverage for classification, loaded-world scanning, storage, and deduplication (local test-world integration remains outstanding)
+- [~] Automated coverage for classification, loaded-world scanning, storage, deduplication, and repeated RTP scheduling/cancellation (local test-world integration remains outstanding)
 
 ## Phase 4 — Region analysis and map
 - [x] Group targets into server- and dimension-scoped horizontal regions
