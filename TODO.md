@@ -18,9 +18,11 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [~] Microsoft device-code authentication with per-profile local token cache
 - [~] Per-account chat and command input
 - [x] Bounded reconnect policy with exponential backoff (maximum five attempts; server kicks pause retries)
+- [x] Shutdown gate prevents pending or reconnecting bot startups from registering after application close begins
 - [~] Safe shutdown and cleanup across disconnect, stop, and app close, including bounded waiting for bot end events (runtime soak testing remains)
 
 ## Phase 3 — Permitted discovery and data
+- [~] Per-profile configurable RTP command, teleport confirmation, loaded-area wait, and scan handoff (live server command compatibility remains unverified)
 - [x] Inspect only blocks already present in the connected client's loaded-world representation
 - [x] Detect spawners, chests, trapped chests, barrels, and shulker boxes
 - [x] Periodic discovery scan with a bounded radius
@@ -34,6 +36,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Explainable heuristic region scores, category counts, and visible score reasons
 - [x] Coordinate map for recorded targets, regions, bot position, and current route
 - [~] Large-world map performance and visual usability under realistic data volumes
+- [x] Canonical server identity across DNS hostname case variants and legacy discovery records
 
 ## Phase 5 — Bounded automatic exploration
 - [x] Opt-in exploration control
