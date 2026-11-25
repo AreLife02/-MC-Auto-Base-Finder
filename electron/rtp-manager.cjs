@@ -39,6 +39,7 @@ function createRtpManager(options = {}) {
         bot.removeListener('move', check);
         bot.removeListener('spawn', check);
         bot.removeListener('respawn', check);
+        bot.removeListener('death', onDeath);
         tasks.delete(accountId);
       };
       const finish = (error, result) => {
@@ -48,6 +49,7 @@ function createRtpManager(options = {}) {
         if (error) reject(error);
         else resolve(result);
       };
+      const onDeath = () => finish(new Error('Bot died before RTP teleport was confirmed.'));
       const check = () => {
         if (!bot.entity || !bot.entity.position) return;
         const position = bot.entity.position;
@@ -69,6 +71,7 @@ function createRtpManager(options = {}) {
       bot.on('move', check);
       bot.on('spawn', check);
       bot.on('respawn', check);
+      bot.on('death', onDeath);
       timer = schedule(() => finish(new Error('RTP timed out; no teleport was confirmed. Check the configured command and server response.')), timeoutMs);
       try {
         bot.chat(command);
