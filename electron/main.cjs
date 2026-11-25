@@ -843,6 +843,7 @@ function registerIpc() {
     const accountId = String(id || '');
     const command = String(rawCommand || '').trim();
     if (command) validateRtpCommand(command);
+    if (rtpTasks.has(accountId)) cancelRtpDiscovery(accountId);
     const updated = await accountStore.update(accounts => {
       let found = false;
       const next = accounts.map(account => {
@@ -854,7 +855,6 @@ function registerIpc() {
       return next;
     });
     const saved = updated.find(account => account.id === accountId);
-    if (rtpTasks.has(accountId)) cancelRtpDiscovery(accountId);
     return toPublicAccount(saved, accountStatuses.get(accountId) || 'offline');
   });
   handleIpc('accounts:set-discord-webhook', async (_event, id, rawWebhook) => {
