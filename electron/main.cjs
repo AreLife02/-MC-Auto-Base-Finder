@@ -18,7 +18,7 @@ const { createRtpDiscoveryLoop } = require('./rtp-discovery-loop.cjs');
 const { waitForLoadedArea } = require('./world-readiness.cjs');
 const { createEventStore } = require('./event-store.cjs');
 const { validateDiscordWebhookUrl, sendDiscordWebhook } = require('./discord-webhook.cjs');
-const { toPublicAccount } = require('./account-profile.cjs');
+const { toPublicAccount, resolveAuthCacheDirectory } = require('./account-profile.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -509,7 +509,7 @@ async function startExploration(accountId, options = {}) {
 }
 
 function authCacheDir(accountId) {
-  return path.join(app.getPath('userData'), 'auth-cache', accountId);
+  return resolveAuthCacheDirectory(app.getPath('userData'), accountId);
 }
 
 async function readAccounts() {
@@ -784,11 +784,14 @@ function registerIpc() {
     return { accountId, configured: Boolean(updated.find(account => account.id === accountId)?.discordWebhookEncrypted) };
   });
   ipcMain.handle('accounts:remove', async (_event, id) => {
-    await stopBot(id);
-    await accountStore.update(accounts => accounts.filter(account => account.id !== id));
-    accountStatuses.delete(id);
-    chatHistory.delete(id);
-    await fs.rm(authCacheDir(id), { recursive: true, force: true });
+    const accountId = String(id || '');
+    const existing = await readAccounts();
+    if (!existing.some(account => account.id === accountId)) throw new Error('Saved server profile was not found.');
+    await stopBot(accountId);
+    await accountStore.update(accounts => accounts.filter(account => account.id !== accountId));
+    accountStatuses.delete(accountId);
+    chatHistory.delete(accountId);
+    await fs.rm(authCacheDir(accountId), { recursive: true, force: true });
     return true;
   });
   ipcMain.handle('targets:list', async () => readTargets());
