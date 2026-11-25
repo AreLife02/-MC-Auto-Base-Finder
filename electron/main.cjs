@@ -170,7 +170,7 @@ function readLoadedBlock(bot, x, y, z) {
   }
 }
 
-async function startRtpDiscoveryaccountId) {
+async function startRtpDiscovery(accountId) {
   if (rtpTasks.has(accountId)) throw new Error('An RTP discovery request is already running for this bot.');
   const task = { cancelled: false };
   rtpTasks.set(accountId, task);
