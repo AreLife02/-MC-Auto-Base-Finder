@@ -22,6 +22,7 @@ async function storeFixture(options) {
 describe('local application event history', () => {
   it('rejects unsupported events and sanitizes sensitive-looking values', () => {
     expect(normalizeEvent({ type: 'chat', title: 'message' })).toBeNull();
+    expect(normalizeEvent({ type: 'region-alert', title: 'High-priority region' })).not.toBeNull();
     const event = normalizeEvent({
       type: 'app-error',
       level: 'error',
