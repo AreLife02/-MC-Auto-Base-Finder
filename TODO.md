@@ -123,3 +123,20 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - Never mark an incomplete or interrupted exploration route as completed.
 - Never commit credentials, auth caches, webhook URLs, or private logs.
 - Treat heuristic region scores as leads, not proof of a player base.
+
+## Discovery engine and RTP lifecycle hardening — 2026-11-26
+
+- [x] Revalidate Mineflayer findBlocks results against the live bot position and configured 3D scan radius; ignore non-finite coordinates and cap adapter results to the requested per-category count.
+- [x] Keep rare categories independent from container results so nearby chests cannot crowd out spawners or shulker boxes.
+- [x] Deduplicate region evidence by normalized server, dimension, and integer block coordinates before scoring; keep the newest observation and ignore malformed target types/coordinates.
+- [x] Add a terminal-session event guard so late login, spawn, death, respawn, chat, and authentication-code events cannot revive a replaced, stopped, kicked, or failed Mineflayer session.
+- [x] Make RTP manager cleanup resilient to listener-removal errors and partial listener-registration failures; release only the task that owns the account slot.
+- [x] Add regression coverage for discovery radius filtering, duplicate-safe region scoring, terminal Mineflayer event guards, RTP cleanup failures, and loop restart after cancellation.
+- [ ] Execute the new and full automated test suites plus typecheck/build on the current HEAD. GitHub Actions runner assignment has previously failed before any step started; source test status remains unverified.
+- [ ] Verify current-HEAD Windows NSIS packaging and perform the eventual Minecraft server acceptance test after implementation is complete.
+
+### Audit notes
+
+- Discovery remains strictly limited to the client-loaded world; the new radius check is defensive validation, not a mechanism for loading or requesting chunks.
+- Region scores remain heuristic leads, not proof of a player base. The current fixed 48-block grid can split evidence that lies across a cell boundary; replacing it with spatial clustering needs a separate algorithm decision and dedicated fixtures.
+- RTP confirmation still depends on server-specific commands and a meaningful coordinate/dimension change. The loop does not issue a second RTP until the previous hop, load wait, and discovery scan have settled.
