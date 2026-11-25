@@ -105,7 +105,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [~] Restore authoritative RTP state when the Discovery page is reopened.
 - [~] Normalize DNS hostname case and trailing root dots in UI filters; restrict high-priority Discord alerts to the profile's own server.
 - [~] Keep the newest observation when canonical target identities collide; recover from a nonempty but wholly invalid primary target/event/exploration array without overwriting a valid backup.
-- [~] Flush queued event-history writes before the application exits.
+- [~] Flush queued account, target, event-history, and exploration-progress writes before the application exits; bounded discovery-scan wait and repeated-quit protection are implemented.
 - [ ] Re-run Windows CI successfully on the current branch head before treating these changes as build-verified.
 
 ## Safety invariants
