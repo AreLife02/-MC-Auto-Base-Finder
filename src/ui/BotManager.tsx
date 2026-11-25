@@ -33,7 +33,6 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
           at: event.at
         }].slice(-200));
       }
-      if (event.type === 'status') onRefresh().catch(e => setError(String(e)));
       if (event.type === 'auth-code' && event.userCode) {
         setAuthCode({ code: event.userCode, uri: event.verificationUri || 'https://www.microsoft.com/link', expiresIn: event.expiresIn });
       }
