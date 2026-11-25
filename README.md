@@ -2,14 +2,14 @@
 
 A free, local-first Windows desktop application for managing Minecraft Java account profiles and inspecting only world data that a connected client is legitimately sent.
 
-> **Current status:** The desktop shell, local server-profile storage, single-bot Mineflayer connection, Microsoft device-code sign-in flow, chat, and bounded reconnect recovery are implemented in source. Discovery scanning, target storage, map visualization, and multi-bot support are not implemented yet. CI packaging must pass and the installer still needs a real Windows 11 acceptance test.
+> **Current status:** The desktop shell, local server-profile storage, single-bot Mineflayer connection, Microsoft device-code sign-in flow, chat, and bounded reconnect recovery are implemented in source. The first discovery scanner and local target registry are implemented in source: it checks spawners, chests, trapped chests, barrels, and shulker boxes within 48 blocks of an online bot, using the Mineflayer client's loaded world representation only. Map visualization, broader base heuristics, and multi-bot support are not implemented yet. CI packaging must pass and the installer still needs a real Windows 11 acceptance test.
 
 ## Goals
 
 - Windows 11 desktop app with a focused dark interface
 - Local account profiles (never commit credentials, authentication caches, or webhook URLs)
 - Mineflayer connection adapter, starting with one bot
-- Discovery limited to chunks and block data actually sent to the client
+- Discovery limited to block data already present in the connected client's loaded world
 - Target registry with coordinate de-duplication and local history
 - Notifications and recovery with explicit server-rule compliance
 - Lightweight operation suitable for modest hardware
@@ -19,7 +19,7 @@ A free, local-first Windows desktop application for managing Minecraft Java acco
 - Electron + React + TypeScript + Vite
 - Node.js main process and a narrowly-scoped preload bridge
 - Mineflayer single-bot connection adapter with bounded reconnect recovery (real-server compatibility still needs testing)
-- SQLite (planned persistence for discoveries and history)
+- Local JSON target persistence (SQLite remains a future option if measured data volume requires it)
 
 ## Development
 
