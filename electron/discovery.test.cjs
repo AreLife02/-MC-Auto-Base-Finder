@@ -3,6 +3,7 @@ const { classifyBlock, targetKey, scanLoadedTargets } = require('./discovery.cjs
 
 describe('discovery block classification', () => {
   it('recognizes spawners and common containers', () => {
+    expect(classifyBlock('spawner')).toBe('spawner');
     expect(classifyBlock('mob_spawner')).toBe('spawner');
     expect(classifyBlock('chest')).toBe('container');
     expect(classifyBlock('trapped_chest')).toBe('container');
@@ -10,6 +11,7 @@ describe('discovery block classification', () => {
   });
 
   it('recognizes colored shulker boxes but ignores unrelated blocks', () => {
+    expect(classifyBlock('shulker_box')).toBe('shulker');
     expect(classifyBlock('purple_shulker_box')).toBe('shulker');
     expect(classifyBlock('white_shulker_box')).toBe('shulker');
     expect(classifyBlock('stone')).toBeNull();
@@ -27,7 +29,7 @@ describe('scanLoadedTargets', () => {
   it('returns only target blocks from the bot client world', () => {
     const positions = [{ x: 1, y: 20, z: 3 }, { x: 4, y: 21, z: 6 }, { x: 7, y: 22, z: 9 }];
     const blocks = new Map([
-      ['1,20,3', { name: 'mob_spawner' }],
+      ['1,20,3', { name: 'spawner' }],
       ['4,21,6', { name: 'stone' }],
       ['7,22,9', { name: 'purple_shulker_box' }]
     ]);
