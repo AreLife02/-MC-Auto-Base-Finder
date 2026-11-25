@@ -20,9 +20,11 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
   }, [accounts, selectedId]);
 
   useEffect(() => {
-    if (!selectedId) { setMessages([]); return; }
-    window.mcFinder.getChatHistory(selectedId).then(setMessages).catch(e => setError(String(e)));
-    return window.mcFinder.onBotEvent(event => {
+    if (!selectedId) { setMessages([]); setAuthCode(null); return; }
+    let active = true;
+    setAuthCode(null);
+    window.mcFinder.getChatHistory(selectedId).then(items => { if (active) setMessages(items); }).catch(e => { if (active) setError(String(e)); });
+    const unsubscribe = window.mcFinder.onBotEvent(event => {
       if (event.accountId !== selectedId) return;
       if (event.type === 'chat' && event.message) {
         setMessages(current => [...current, {
@@ -37,6 +39,7 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
       }
       if (event.type === 'status' && event.status === 'error') setError(event.detail || 'Connection error');
     });
+    return () => { active = false; unsubscribe(); };
   }, [selectedId, onRefresh]);
 
   const selected = accounts.find(account => account.id === selectedId);
