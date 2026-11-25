@@ -12,6 +12,7 @@ const { createExplorationStore } = require('./exploration-store.cjs');
 const { createExplorationCoordinator } = require('./exploration-coordinator.cjs');
 const { createAccountStore } = require('./account-store.cjs');
 const { waitForBotEnd, shutdownSessions, canPublishStoppedStatus } = require('./session-shutdown.cjs');
+const { canHandleSessionEvent } = require('./session-event-guard.cjs');
 const { createSessionLifecycle } = require('./session-lifecycle.cjs');
 const { createSessionStartManager } = require('./session-start-manager.cjs');
 const { createAccountRemovalManager } = require('./account-removal-manager.cjs');
@@ -757,7 +758,6 @@ async function startBotInternal(accountId, isCancelled) {
     if (!isCurrentSession()) return;
     session.kicked = true;
     session.connectionFailed = true;
-    session.connectionFailed = true;
     session.status = 'error';
     cancelRtpDiscovery(accountId);
     stopDiscovery(accountId, 'Server kicked this bot; discovery stopped');
@@ -766,6 +766,7 @@ async function startBotInternal(accountId, isCancelled) {
   });
   bot.on('error', error => {
     if (!isCurrentSession()) return;
+    session.connectionFailed = true;
     session.status = 'error';
     cancelRtpDiscovery(accountId);
     stopDiscovery(accountId, 'Bot connection error; discovery stopped');
