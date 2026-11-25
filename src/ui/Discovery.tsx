@@ -21,6 +21,7 @@ export default function Discovery({ accounts }: Props) {
   const [botDimension, setBotDimension] = useState('');
   const [routePoints, setRoutePoints] = useState<Array<{ x: number; y: number; z: number }>>([]);
   const [mapZoom, setMapZoom] = useState(1);
+  const [targetPage, setTargetPage] = useState(0);
 
   useEffect(() => {
     window.mcFinder.getTargets().then(setTargets).catch(error => setDetail(String(error)));
@@ -58,7 +59,6 @@ export default function Discovery({ accounts }: Props) {
   }, [selectedId]);
 
   useEffect(() => window.mcFinder.onBotEvent(event => {
-    if (event.accountId !== selectedId) return;
     if (event.type === 'discovery-targets' && event.targets?.length) {
       setTargets(current => {
         const byKey = new Map(current.map(target => [
@@ -76,6 +76,7 @@ export default function Discovery({ accounts }: Props) {
       });
     }
     if (event.type === 'discovery-targets') window.mcFinder.getRegions().then(setRegions).catch(() => {});
+    if (event.accountId !== selectedId) return;
     if (event.type === 'exploration-status' && event.explorationStatus) {
       setExplorationStatus(event.explorationStatus === 'stopped' ? 'stopped' : event.explorationStatus);
       setExplorationDetail(event.detail || '');
@@ -101,11 +102,16 @@ export default function Discovery({ accounts }: Props) {
 
   const selected = accounts.find(account => account.id === selectedId);
   const visibleTargets = useMemo(() => targets
-    .filter(target => !selected || target.accountId === selected.id)
+    .filter(target => !selected || target.server === selected.host + ':' + selected.port)
     .filter(target => !botDimension || target.dimension === botDimension)
     .filter(target => filter === 'all' || target.type === filter)
     .filter(target => !search || [target.block, target.server, target.dimension, target.type, target.x, target.y, target.z].some(value => String(value).toLocaleLowerCase().includes(search.toLocaleLowerCase())))
     .sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)), [targets, selected, filter, search, botDimension]);
+  useEffect(() => { setTargetPage(0); }, [selectedId, filter, search, botDimension]);
+  const targetPageSize = 100;
+  const targetPageCount = Math.max(1, Math.ceil(visibleTargets.length / targetPageSize));
+  const safeTargetPage = Math.min(targetPage, targetPageCount - 1);
+  const pageTargets = visibleTargets.slice(safeTargetPage * targetPageSize, (safeTargetPage + 1) * targetPageSize);
 
   async function start() {
     if (!selectedId || !selected || selected.status !== 'online') return;
@@ -198,8 +204,12 @@ export default function Discovery({ accounts }: Props) {
       <div className="panel-head"><div><h3>Discovered targets</h3><p>{visibleTargets.length} shown · saved locally on this PC</p></div><input className="discovery-search" type="search" placeholder="Search block, coordinates, server…" value={search} onChange={event => setSearch(event.target.value)} /><select className="discovery-filter" value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All types</option><option value="spawner">Spawners</option><option value="container">Chests & barrels</option><option value="shulker">Shulker boxes</option></select></div>
       {visibleTargets.length === 0 ? <div className="empty-state"><div className="empty-icon">⌖</div><h3>No targets recorded</h3><p>Connect an allowed bot, then start discovery. Only currently client-loaded blocks are inspected.</p></div> :
         <div className="target-table-wrap"><table className="target-table"><thead><tr><th>TYPE</th><th>BLOCK</th><th>COORDINATES</th><th>DIMENSION</th><th>LAST SEEN</th></tr></thead><tbody>
-          {visibleTargets.map(target => <tr key={[target.server, target.dimension, target.x, target.y, target.z].join(':')}><td><span className={'target-type ' + target.type}>{target.type}</span></td><td>{target.block.replaceAll('_', ' ')}</td><td className="target-coords">{target.x}, {target.y}, {target.z}</td><td>{target.dimension.replace('minecraft:', '')}</td><td>{new Date(target.lastSeen).toLocaleString()}</td></tr>)}
+          {pageTargets.map(target => <tr key={[target.server, target.dimension, target.x, target.y, target.z].join(':')}><td><span className={'target-type ' + target.type}>{target.type}</span></td><td>{target.block.replaceAll('_', ' ')}</td><td className="target-coords">{target.x}, {target.y}, {target.z}</td><td>{target.dimension.replace('minecraft:', '')}</td><td>{new Date(target.lastSeen).toLocaleString()}</td></tr>)}
         </tbody></table></div>}
+      {visibleTargets.length > 0 && <div className="target-pagination">
+        <span>Showing {safeTargetPage * targetPageSize + 1}–{Math.min((safeTargetPage + 1) * targetPageSize, visibleTargets.length)} of {visibleTargets.length}</span>
+        <div><button className="mini-button" disabled={safeTargetPage === 0} onClick={() => setTargetPage(page => Math.max(0, page - 1))}>Previous</button><span>Page {safeTargetPage + 1} / {targetPageCount}</span><button className="mini-button" disabled={safeTargetPage >= targetPageCount - 1} onClick={() => setTargetPage(page => Math.min(targetPageCount - 1, page + 1))}>Next</button></div>
+      </div>}
     </div>
     <div className="panel discovery-results">
       <div className="panel-head"><div><h3>Potentially interesting regions</h3><p>Heuristic score from nearby discovered targets; not proof of a player base</p></div><span className="subtle-tag">{visibleRegions.length} regions</span></div>
