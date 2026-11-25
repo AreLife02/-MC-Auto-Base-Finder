@@ -17,7 +17,7 @@ describe('configurable RTP manager', () => {
   it('accepts only a single slash command', () => {
     expect(validateRtpCommand(' /rtp ')).toBe('/rtp');
     expect(() => validateRtpCommand('rtp')).toThrow('slash command');
-    expect(() => validateRtpCommand('/rtp\\n/op')).toThrow('single slash command');
+    expect(() => validateRtpCommand('/rtp\n/op')).toThrow('single slash command');
     expect(() => validateRtpCommand('')).toThrow('Configure an RTP command');
   });
 
