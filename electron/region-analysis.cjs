@@ -1,4 +1,5 @@
 const DEFAULT_CELL_SIZE = 48;
+const { normalizeServer } = require('./discovery.cjs');
 
 function analyzeRegions(targets, options = {}) {
   const cellSize = Math.max(16, Math.min(256, Math.floor(Number(options.cellSize) || DEFAULT_CELL_SIZE)));
@@ -7,8 +8,9 @@ function analyzeRegions(targets, options = {}) {
     if (!target || !target.server || !target.dimension || !Number.isFinite(Number(target.x)) || !Number.isFinite(Number(target.z))) continue;
     const cellX = Math.floor(Number(target.x) / cellSize);
     const cellZ = Math.floor(Number(target.z) / cellSize);
-    const key = [target.server, target.dimension, cellX, cellZ].join('|');
-    if (!groups.has(key)) groups.set(key, { server: target.server, dimension: target.dimension, cellX, cellZ, targets: [] });
+    const server = normalizeServer(target.server);
+    const key = [server, target.dimension, cellX, cellZ].join('|');
+    if (!groups.has(key)) groups.set(key, { server, dimension: target.dimension, cellX, cellZ, targets: [] });
     groups.get(key).targets.push(target);
   }
 
