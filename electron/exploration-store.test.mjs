@@ -95,4 +95,15 @@ describe('persistent exploration progress', () => {
     expect(JSON.parse(await readFile(file + '.bak', 'utf8')).map(item => item.cellKey)).toEqual(['7,8']);
   });
 
+  it('flush waits for queued exploration progress writes', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-progress-flush-'));
+    directories.push(directory);
+    const file = join(directory, 'progress.json');
+    const store = createExplorationStore(file);
+    const write = store.markVisited('play.example:25565', 'minecraft:overworld', '3,4');
+    await store.flush();
+    await write;
+    expect(JSON.parse(await readFile(file, 'utf8')).map(item => item.cellKey)).toEqual(['3,4']);
+  });
+
 });
