@@ -84,6 +84,8 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 
 - [x] Malformed persisted target, event, and exploration records cannot throw during normalization and prevent recovery writes.
 - [x] Added regression tests proving all three stores recover from malformed primary records, accept new writes, and retain the valid backup.
+- [x] Added flush-barrier tests for account, target, event, and exploration persistence queues.
+- [x] Expanded server identity tests for IPv4, IPv6 literals, hostname case, trailing DNS dots, and explicit ports.
 - [x] Exploration startup is single-flight per account and supports cancellation during asynchronous preparation; owned discovery work is stopped if startup is cancelled or fails.
 - [x] Added tests for duplicate exploration starts, cancellation, account isolation, retry cleanup, and bulk cancellation.
 - [x] Discovery scans re-check session identity and generation after asynchronous reads so stale results do not emit events or stop a newer scan.
