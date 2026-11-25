@@ -24,6 +24,8 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Bounded reconnect policy with exponential backoff (maximum five attempts; server kicks pause retries)
 - [~] Death/respawn recovery pauses movement and discovery, then resumes discovery only if it was active before death (live server respawn behavior remains unverified)
 - [x] Shutdown gate prevents pending or reconnecting bot startups from registering after application close begins
+- [x] Single-flight per-account bot startup prevents duplicate sessions and supports cancellation while preparation is pending
+- [x] Bounded stop waits remove bot disconnect listeners after either an end event or timeout
 - [~] Safe shutdown and cleanup across disconnect, stop, and app close, including bounded waiting for bot end events (runtime soak testing remains)
 
 ## Phase 3 — Permitted discovery and data
@@ -63,7 +65,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Share completed cells between active bot sessions
 - [ ] Distributed coordination between separate application instances
 - [ ] Reassign work after disconnects with a persistent cross-session scheduler
-- [x] Simulated shared-cell reservation contention tests for 1, 2, 5, and 10 bots
+- [x] Simulated shared-cell reservation contention tests for 1, 2, 5, 10, and 30 bots
 - [ ] Measure resource use at 1, 2, 5, and 10 real bot sessions before considering higher limits
 - [ ] Validate whether 10–30 bots are feasible on target hardware; do not assume they are
 
