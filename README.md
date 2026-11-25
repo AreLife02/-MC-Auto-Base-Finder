@@ -15,6 +15,7 @@ A local-first Windows desktop application for managing Minecraft Java account pr
 - Search recorded targets and analyze 48-block regions using explainable heuristic scores with visible point-by-point reasons.
 - Share server-scoped discovery results across bot profiles and paginate the target table to keep large result sets manageable.
 - View recorded targets, region markers, bot position, and the current exploration route on an X/Z coordinate map.
+- Configure a server-specific RTP slash command per saved profile. RTP is sent once, confirmed through an observed position/dimension change, and followed by a wait for the new area to load before discovery starts.
 - Optionally start bounded exploration. The planner treats unknown/unloaded blocks as unsafe, checks footing and body clearance, rejects known hazards, validates transitions, limits travel from the starting point, and stops when it cannot find a safe route.
 - Share active exploration reservations and completed cells between bot sessions inside one running application. Reservations expire after 60 seconds.
 
@@ -26,6 +27,7 @@ A local-first Windows desktop application for managing Minecraft Java account pr
 - Exploration movement has not been validated on a live Minecraft server. Use it only where server rules explicitly permit bots, movement, and discovery.
 - Multi-bot coordination is in-process only. Separate application instances do not share live reservations.
 - The project does not claim that 10–30 bots will run reliably on the target PC. Resource usage must be measured before raising concurrency limits.
+- RTP depends on the exact command and behavior supported by each server; a timeout is reported instead of retrying unsupported commands.
 - The Windows installer must still be installed and accepted on a clean Windows 11 environment.
 
 ## Technology
@@ -34,6 +36,7 @@ A local-first Windows desktop application for managing Minecraft Java account pr
 - Node.js main process with context isolation, sandboxing, and a scoped preload bridge
 - Mineflayer for Minecraft Java sessions
 - Local JSON persistence for profiles, discovered targets, and exploration progress
+- Configurable per-profile RTP commands with bounded teleport confirmation
 - Serialized account-profile updates with atomic writes and recovery from a valid local backup
 
 ## Development
