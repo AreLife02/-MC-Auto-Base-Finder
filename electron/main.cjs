@@ -218,7 +218,6 @@ async function startRtpDiscovery(accountId) {
   if (!initialSession || initialSession.status !== 'online' || !initialSession.bot.entity) {
     throw new Error('Connect this bot and wait until it is online before requesting RTP.');
   }
-  stopExploration(accountId, 'RTP discovery started; automatic movement paused');
   const task = { cancelled: false, loop: null, failure: null };
   rtpTasks.set(accountId, task);
   let command;
@@ -229,6 +228,7 @@ async function startRtpDiscovery(accountId) {
     const account = accounts.find(item => item.id === accountId);
     if (!account) throw new Error('Saved server profile was not found.');
     command = validateRtpCommand(account.rtpCommand);
+    stopExploration(accountId, 'RTP discovery started; automatic movement paused');
   } catch (error) {
     if (rtpTasks.get(accountId) === task) rtpTasks.delete(accountId);
     throw error;

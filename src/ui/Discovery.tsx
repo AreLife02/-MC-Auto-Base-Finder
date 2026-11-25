@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 function serverIdentity(host: string, port: number): string {
-  return host.trim().toLocaleLowerCase().replace(/\\.$/, '') + ':' + port;
+  return host.trim().toLocaleLowerCase().replace(/\.$/, '') + ':' + port;
 }
 
 interface Props {

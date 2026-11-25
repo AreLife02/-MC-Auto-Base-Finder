@@ -4,7 +4,7 @@ import Discovery from './Discovery';
 import { validateAccountInput } from '../lib/validation';
 
 function serverIdentity(host: string, port: number): string {
-  return host.trim().toLocaleLowerCase().replace(/\\.$/, '') + ':' + port;
+  return host.trim().toLocaleLowerCase().replace(/\.$/, '') + ':' + port;
 }
 
 type Page = 'Dashboard' | 'Accounts' | 'Bot Manager' | 'Discovery' | 'Base Finder' | 'Map' | 'Notifications' | 'History' | 'Settings';
