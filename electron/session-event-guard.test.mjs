@@ -26,6 +26,13 @@ describe('Mineflayer session event guard', () => {
     expect(canHandleSessionEvent(sessions, 'account-1', session)).toBe(false);
   });
 
+  it('blocks ordinary events while dead but permits the respawn transition', () => {
+    const session = { stopRequested: false, kicked: false, connectionFailed: false, dead: true };
+    const sessions = new Map([['account-1', session]]);
+    expect(canHandleSessionEvent(sessions, 'account-1', session)).toBe(false);
+    expect(canHandleSessionEvent(sessions, 'account-1', session, { allowDead: true })).toBe(true);
+  });
+
   it('rejects a missing session', () => {
     expect(canHandleSessionEvent(new Map(), 'account-1', null)).toBe(false);
   });
