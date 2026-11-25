@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, shell, clipboard, safeStorage } = require('
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
+const { pathToFileURL } = require('node:url');
 const mineflayer = require('mineflayer');
 const { targetKey, normalizeServer, scanLoadedTargets } = require('./discovery.cjs');
 const { createTargetStore } = require('./discovery-store.cjs');
@@ -846,6 +847,13 @@ function createWindow() {
   if (isDev) mainWindow.loadURL('http://127.0.0.1:5173');
   else mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   mainWindow.once('ready-to-show', () => mainWindow.show());
+  const packagedRendererUrl = pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).href;
+  mainWindow.webContents.on('will-navigate', (event, navigationUrl) => {
+    const allowed = isDev
+      ? navigationUrl.startsWith('http://127.0.0.1:5173/')
+      : navigationUrl === packagedRendererUrl;
+    if (!allowed) event.preventDefault();
+  });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 }
 
