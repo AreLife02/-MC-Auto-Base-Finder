@@ -31,7 +31,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 
 ## Phase 4 — Region analysis and map
 - [x] Group targets into server- and dimension-scoped horizontal regions
-- [x] Explainable heuristic region scores and category counts
+- [x] Explainable heuristic region scores, category counts, and visible score reasons
 - [x] Coordinate map for recorded targets, regions, bot position, and current route
 - [~] Large-world map performance and visual usability under realistic data volumes
 
