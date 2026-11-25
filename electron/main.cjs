@@ -59,7 +59,7 @@ async function scanAccountTargets(accountId) {
     const accounts = await readAccounts();
     const account = accounts.find(item => item.id === accountId);
     if (!account) throw new Error('Saved server profile was not found.');
-    const found = scanLoadedTargets(session.bot, account, { maxDistance: 48, count: 120 });
+    const found = scanLoadedTargets(session.bot, account, { maxDistance: 48 });
     if (!found.length) {
       emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: 'No supported targets in the currently loaded area' });
       return;
@@ -81,8 +81,8 @@ async function scanAccountTargets(accountId) {
     }
     const updated = Array.from(byKey.values()).slice(-MAX_STORED_TARGETS);
     await writeTargets(updated);
-    emitBotEvent(accountId, 'discovery-targets', { targets: newlyFound, total: updated.length });
-    emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: newlyFound.length ? `Found ${newlyFound.length} new target(s)` : 'Area checked; no new targets' });
+    emitBotEvent(accountId, 'discovery-targets', { targets: found, newCount: newlyFound.length, total: updated.length });
+    emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: newlyFound.length ? `Found ${newlyFound.length} new target(s)` : `Area checked; ${found.length} known target(s) refreshed` });
   } catch (error) {
     emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'error', detail: error.message || String(error) });
   } finally {
