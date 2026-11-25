@@ -16,6 +16,7 @@ const { createRtpManager, validateRtpCommand } = require('./rtp-manager.cjs');
 const { waitForLoadedArea } = require('./world-readiness.cjs');
 const { createEventStore } = require('./event-store.cjs');
 const { validateDiscordWebhookUrl, sendDiscordWebhook } = require('./discord-webhook.cjs');
+const { toPublicAccount } = require('./account-profile.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -653,10 +654,7 @@ async function stopBot(accountId) {
 function registerIpc() {
   ipcMain.handle('accounts:list', async () => {
     const accounts = await readAccounts();
-    return accounts.map(account => {
-      const { discordWebhookEncrypted, ...safeAccount } = account;
-      return { ...safeAccount, discordWebhookConfigured: Boolean(discordWebhookEncrypted), status: accountStatuses.get(account.id) || 'offline' };
-    });
+    return accounts.map(account => toPublicAccount(account, accountStatuses.get(account.id) || 'offline'));
   });
   ipcMain.handle('accounts:add', async (_event, input) => {
     const name = String(input?.name || '').trim();
@@ -686,9 +684,7 @@ function registerIpc() {
       return next;
     });
     const saved = updated.find(account => account.id === accountId);
-    if (!saved) return null;
-    const { discordWebhookEncrypted, ...safeAccount } = saved;
-    return { ...safeAccount, discordWebhookConfigured: Boolean(discordWebhookEncrypted) };
+    return toPublicAccount(saved, accountStatuses.get(accountId) || 'offline');
   });
   ipcMain.handle('accounts:set-discord-webhook', async (_event, id, rawWebhook) => {
     const accountId = String(id || '');
