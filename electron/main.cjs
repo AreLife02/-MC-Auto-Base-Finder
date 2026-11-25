@@ -684,10 +684,16 @@ async function startBotInternal(accountId, isCancelled) {
   bot.on('kicked', reason => {
     session.kicked = true;
     session.status = 'error';
+    cancelRtpDiscovery(accountId);
+    stopDiscovery(accountId, 'Server kicked this bot; discovery stopped');
+    stopExploration(accountId, 'Server kicked this bot; movement stopped');
     setAccountStatus(accountId, 'error', typeof reason === 'string' ? reason : JSON.stringify(reason));
   });
   bot.on('error', error => {
     session.status = 'error';
+    cancelRtpDiscovery(accountId);
+    stopDiscovery(accountId, 'Bot connection error; discovery stopped');
+    stopExploration(accountId, 'Bot connection error; movement stopped');
     setAccountStatus(accountId, 'error', error.message || String(error));
   });
   bot.on('end', () => {
