@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import BotManager from './BotManager';
+import Discovery from './Discovery';
 import { validateAccountInput } from '../lib/validation';
 
 type Page = 'Dashboard' | 'Accounts' | 'Bot Manager' | 'Discovery' | 'Base Finder' | 'Map' | 'Notifications' | 'History' | 'Settings';
@@ -74,9 +75,10 @@ function App() {
             {accounts.length === 0 ? <div className="empty-state"><div className="empty-icon">◎</div><h3>No accounts yet</h3><p>Add a server profile to prepare your first connection.</p><button className="secondary-button" onClick={() => setShowAdd(true)}>Add first account</button></div> :
               <div className="account-list">{accounts.map(a => <div className="account-row" key={a.id}><div className="account-avatar">{a.name.slice(0,1).toUpperCase()}</div><div className="account-main"><strong>{a.name}</strong><small>{a.host}:{a.port} · Java {a.version}</small></div><span className={'status ' + a.status}>● {a.status === 'online' ? 'Connected' : a.status === 'connecting' ? 'Connecting' : a.status === 'error' ? 'Error' : 'Offline'}</span><button className="text-button danger" onClick={() => removeAccount(a.id)}>Remove</button></div>)}</div>}
           </div>
-          <div className="notice"><strong>Single-bot connection is available.</strong> Open Bot Manager to sign in with Microsoft device code, connect, and use chat. Discovery and scanning are not enabled yet.</div>
+          <div className="notice"><strong>Single-bot connection is available.</strong> Open Bot Manager to sign in with Microsoft device code, connect, and use chat. Discovery is available for client-loaded blocks where server rules permit it.</div>
         </section> :
         page === 'Bot Manager' ? <BotManager accounts={accounts} onRefresh={refresh} onGoAccounts={() => setPage('Accounts')} /> :
+        page === 'Discovery' ? <Discovery accounts={accounts} /> :
         <ComingSoon page={page} />}
       </div>
       <footer className="statusbar"><span><i /> ALL SYSTEMS IDLE</span><span>{appInfo ? `APP v${appInfo.version} · ${appInfo.platform.toUpperCase()}` : 'DESKTOP PREVIEW'} <b>·</b> MINECRAFT JAVA 1.21.11 TARGET</span></footer>
@@ -111,8 +113,8 @@ function Stat({ label, value, detail, icon }: { label: string; value: string; de
 }
 function ComingSoon({ page }: { page: Page }) {
   const descriptions: Record<Page, string> = {
-    Dashboard: '', Accounts: '', 'Bot Manager': 'Connection lifecycle, chat, and per-bot controls will appear here after the single-bot adapter is implemented.',
-    Discovery: 'Chunk-aware inspection of block data actually sent to the client, only where server rules permit it.',
+    Dashboard: '', Accounts: '', 'Bot Manager': 'Connection lifecycle, chat, and per-bot controls for the current single-bot adapter.',
+    Discovery: 'Inspect client-loaded blocks for spawners and storage targets, only where server rules permit it.',
     'Base Finder': 'A searchable, de-duplicated registry of discovered spawners, chests, shulkers, and custom targets.',
     Map: 'A world view for verified positions and loaded client-side data. No hidden or unloaded chunks.',
     Notifications: 'In-app alerts and optional Discord webhook delivery for newly recorded targets.',
