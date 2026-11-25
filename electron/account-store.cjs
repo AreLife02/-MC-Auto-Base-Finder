@@ -85,7 +85,11 @@ function createAccountStore(filePath) {
     });
   }
 
-  return { read, write, update };
+  function flush() {
+    return queue;
+  }
+
+  return { read, write, update, flush };
 }
 
 module.exports = { createAccountStore };
