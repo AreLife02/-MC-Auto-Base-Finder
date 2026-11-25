@@ -94,4 +94,17 @@ describe('local application event history', () => {
     await writeFile(file + '.bak', '{}', 'utf8');
     await expect(createEventStore(file).list()).rejects.toThrow('backup');
   });
+  it('recovers from throwing malformed event fields and keeps accepting appends', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-malformed-event-'));
+    directories.push(directory);
+    const file = join(directory, 'events.json');
+    await writeFile(file, JSON.stringify([{ type: 'bot-status', title: { toString: null } }]), 'utf8');
+    await writeFile(file + '.bak', JSON.stringify([{ type: 'bot-status', title: 'Recovered event' }]), 'utf8');
+    const store = createEventStore(file);
+    expect((await store.list()).map(event => event.title)).toEqual(['Recovered event']);
+    await store.append({ type: 'bot-status', title: 'New event' });
+    expect((await store.list()).map(event => event.title)).toEqual(['New event', 'Recovered event']);
+    expect(JSON.parse(await readFile(file + '.bak', 'utf8'))[0].title).toBe('Recovered event');
+  });
+
 });
