@@ -25,6 +25,20 @@ declare global {
     discoveryStatus?: 'scanning' | 'stopped' | 'error';
     at: string;
   }
+  interface DiscoveryRegion {
+    id: string;
+    server: string;
+    dimension: string;
+    x: number;
+    y: number;
+    z: number;
+    score: number;
+    level: 'low' | 'medium' | 'high' | 'very-high';
+    confidence: 'weak' | 'possible' | 'elevated';
+    counts: { spawner: number; shulker: number; container: number };
+    targetCount: number;
+    categories: number;
+  }
   interface DiscoveryTarget {
     accountId: string;
     server: string;
@@ -52,6 +66,7 @@ declare global {
       sendChat: (id: string, message: string) => Promise<boolean>;
       getChatHistory: (id: string) => Promise<ChatEntry[]>;
       getTargets: () => Promise<DiscoveryTarget[]>;
+      getRegions: () => Promise<DiscoveryRegion[]>;
       searchTargets: (filters?: { query?: string; type?: string; server?: string; dimension?: string; offset?: number; limit?: number }) => Promise<{ total: number; targets: DiscoveryTarget[] }>;
       startDiscovery: (id: string) => Promise<{ started: boolean; alreadyRunning: boolean }>;
       stopDiscovery: (id: string) => Promise<boolean>;
