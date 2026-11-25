@@ -1,0 +1,59 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { createRequire } from 'node:module';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { createAccountStore } = require('./account-store.cjs');
+let directories = [];
+
+afterEach(async () => {
+  await Promise.all(directories.map(directory => rm(directory, { recursive: true, force: true })));
+  directories = [];
+});
+
+async function temporaryStore() {
+  const directory = await mkdtemp(join(tmpdir(), 'mc-finder-accounts-'));
+  directories.push(directory);
+  return { directory, file: join(directory, 'accounts.json') };
+}
+
+describe('serialized account persistence', () => {
+  it('keeps concurrent account additions instead of overwriting each other', async () => {
+    const { file } = await temporaryStore();
+    const store = createAccountStore(file);
+    await Promise.all([
+      store.update(accounts => [...accounts, { id: 'a', name: 'Alpha' }]),
+      store.update(accounts => [...accounts, { id: 'b', name: 'Beta' }]),
+      store.update(accounts => [...accounts, { id: 'c', name: 'Gamma' }])
+    ]);
+    expect((await store.read()).map(account => account.id).sort()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('writes a recoverable backup before replacing existing account data', async () => {
+    const { file } = await temporaryStore();
+    const store = createAccountStore(file);
+    await store.write([{ id: 'a', name: 'Alpha' }]);
+    await store.write([{ id: 'a', name: 'Alpha updated' }]);
+    const backup = JSON.parse(await readFile(file + '.bak', 'utf8'));
+    expect(backup[0].name).toBe('Alpha');
+    expect((await store.read())[0].name).toBe('Alpha updated');
+  });
+
+  it('recovers from a malformed primary file using the last valid backup', async () => {
+    const { file } = await temporaryStore();
+    const store = createAccountStore(file);
+    await store.write([{ id: 'a', name: 'Alpha' }]);
+    await store.write([{ id: 'a', name: 'Alpha updated' }]);
+    await writeFile(file, '{broken json', 'utf8');
+    expect((await store.read())[0].name).toBe('Alpha');
+  });
+
+  it('does not silently replace malformed account data when no backup exists', async () => {
+    const { file } = await temporaryStore();
+    await writeFile(file, '{broken json', 'utf8');
+    const store = createAccountStore(file);
+    await expect(store.read()).rejects.toThrow('corrupted');
+  });
+});
