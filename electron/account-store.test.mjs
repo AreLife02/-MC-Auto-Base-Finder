@@ -48,6 +48,10 @@ describe('serialized account persistence', () => {
     await store.write([{ id: 'a', name: 'Alpha updated' }]);
     await writeFile(file, '{broken json', 'utf8');
     expect((await store.read())[0].name).toBe('Alpha');
+    await store.update(accounts => [...accounts, { id: 'b', name: 'Beta' }]);
+    const backup = JSON.parse(await readFile(file + '.bak', 'utf8'));
+    expect(backup[0].name).toBe('Alpha');
+    expect((await store.read()).map(account => account.id).sort()).toEqual(['a', 'b']);
   });
 
   it('does not silently replace malformed account data when no backup exists', async () => {
