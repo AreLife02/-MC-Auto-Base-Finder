@@ -1,0 +1,90 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { createRequire } from 'node:module';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { targetKey, normalizeTarget, mergeTargets, filterTargets, createTargetStore } = require('./discovery-store.cjs');
+const sample = (overrides = {}) => ({
+  accountId: 'account-1', server: 'play.example:25565', dimension: 'minecraft:overworld',
+  block: 'spawner', type: 'spawner', x: 10, y: 20, z: 30,
+  firstSeen: '2026-01-01T00:00:00.000Z', lastSeen: '2026-01-02T00:00:00.000Z',
+  ...overrides
+});
+
+let directories = [];
+afterEach(async () => {
+  await Promise.all(directories.map(directory => rm(directory, { recursive: true, force: true })));
+  directories = [];
+});
+
+describe('discovery store normalization and merging', () => {
+  it('normalizes coordinates and rejects malformed targets', () => {
+    expect(normalizeTarget(sample({ x: '10.9', y: 20, z: 30 })).x).toBe(10);
+    expect(normalizeTarget(sample({ type: 'unknown' }))).toBeNull();
+    expect(normalizeTarget(sample({ x: Infinity }))).toBeNull();
+  });
+
+  it('uses server, dimension and coordinates as the unique identity', () => {
+    const target = sample();
+    expect(targetKey(target)).toBe(targetKey({ ...target }));
+    expect(targetKey(target)).not.toBe(targetKey({ ...target, dimension: 'minecraft:the_nether' }));
+    expect(targetKey(target)).not.toBe(targetKey({ ...target, server: 'other.example:25565' }));
+  });
+
+  it('preserves firstSeen while refreshing lastSeen and caps stored records', () => {
+    const updated = mergeTargets([sample()], [sample({ firstSeen: '2026-02-01T00:00:00.000Z', lastSeen: '2026-02-02T00:00:00.000Z' })]);
+    expect(updated).toHaveLength(1);
+    expect(updated[0].firstSeen).toBe('2026-01-01T00:00:00.000Z');
+    expect(updated[0].lastSeen).toBe('2026-02-02T00:00:00.000Z');
+    expect(mergeTargets([], [sample(), sample({ x: 11 })], 1)).toHaveLength(1);
+  });
+});
+
+describe('discovery search and pagination', () => {
+  const targets = [
+    sample(),
+    sample({ type: 'shulker', block: 'purple_shulker_box', x: 11, lastSeen: '2026-02-01T00:00:00.000Z' }),
+    sample({ type: 'container', block: 'trapped_chest', x: 12, dimension: 'minecraft:the_nether' })
+  ];
+
+  it('filters by text, category, server and dimension', () => {
+    expect(filterTargets(targets, { query: 'purple' }).total).toBe(1);
+    expect(filterTargets(targets, { type: 'container', dimension: 'nether' }).targets).toHaveLength(1);
+    expect(filterTargets(targets, { server: 'PLAY.EXAMPLE', type: 'spawner' }).total).toBe(1);
+    expect(filterTargets(targets, { query: '11, 20, 30' }).total).toBe(0);
+  });
+
+  it('sorts newest first and applies bounded pagination', () => {
+    const page = filterTargets(targets, { offset: 1, limit: 1 });
+    expect(page.total).toBe(3);
+    expect(page.targets).toHaveLength(1);
+    expect(page.targets[0].x).toBe(10);
+    expect(filterTargets(targets, { limit: 999999 }).targets).toHaveLength(3);
+  });
+});
+
+describe('persistent discovery target store', () => {
+  it('persists concurrent upserts and returns searchable data', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-store-'));
+    directories.push(directory);
+    const file = join(directory, 'targets.json');
+    const store = createTargetStore(file);
+    await Promise.all([
+      store.upsert([sample()]),
+      store.upsert([sample({ type: 'shulker', block: 'blue_shulker_box', x: 40 })])
+    ]);
+    const reopened = createTargetStore(file);
+    const result = await reopened.search({ query: 'blue', limit: 10 });
+    expect(result.total).toBe(1);
+    expect(result.targets[0].block).toBe('blue_shulker_box');
+    expect(await reopened.read()).toHaveLength(2);
+  });
+
+  it('starts with an empty store when the file does not exist', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-empty-'));
+    directories.push(directory);
+    expect(await createTargetStore(join(directory, 'missing.json')).read()).toEqual([]);
+  });
+});
