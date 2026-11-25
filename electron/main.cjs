@@ -261,7 +261,8 @@ async function startExploration(accountId, options = {}) {
       position: { x: current.x, y: current.y, z: current.z },
       goal: task.goal,
       visitedCells: task.visited.size,
-      dimension: dimensionKey
+      dimension: dimensionKey,
+      route: task.route.slice(task.routeIndex, task.routeIndex + 200)
     });
   }
 
