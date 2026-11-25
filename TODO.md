@@ -15,7 +15,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Local account profile management
 - [x] Local persistence for account profiles
 - [x] Serialized account-profile updates with atomic writes and valid-backup recovery
-- [~] CI dependency installation, typecheck, automated tests, renderer build, and Windows NSIS packaging (must be green on the latest commit)
+- [~] CI dependency installation, typecheck, automated tests, renderer build, and Windows NSIS packaging (last successful run: `45688245097` on `5be6db...`; latest head `2d8019a...` run `45690911110` failed before runner allocation, with no steps executed; rerun and verify the latest head)
 - [ ] Install and verify the Windows installer on a clean Windows 11 environment
 
 ## Phase 2 — Account and bot management
@@ -77,6 +77,15 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [ ] Verify discovery and exploration only on a server that explicitly permits them
 - [ ] Measure CPU and memory during extended single- and multi-bot sessions
 - [ ] Document known limitations and release notes for the first user-tested build
+
+## Latest branch hardening — awaiting CI verification
+
+- [~] Cancel repeated RTP discovery on bot death, explicit discovery stop, and RTP command changes; pause exploration movement before an RTP request to prevent walking from falsely confirming a teleport.
+- [~] Restore authoritative RTP state when the Discovery page is reopened.
+- [~] Normalize DNS hostname case and trailing root dots in UI filters; restrict high-priority Discord alerts to the profile's own server.
+- [~] Keep the newest observation when canonical target identities collide; recover from a nonempty but wholly invalid primary target/event/exploration array without overwriting a valid backup.
+- [~] Flush queued event-history writes before the application exits.
+- [ ] Re-run Windows CI successfully on the current branch head before treating these changes as build-verified.
 
 ## Safety invariants
 - Never access hidden or unloaded chunks.
