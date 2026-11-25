@@ -18,7 +18,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [~] Microsoft device-code authentication with per-profile local token cache
 - [~] Per-account chat and command input
 - [x] Bounded reconnect policy with exponential backoff (maximum five attempts; server kicks pause retries)
-- [~] Safe shutdown and cleanup across disconnect, stop, and app close (requires runtime soak testing)
+- [~] Safe shutdown and cleanup across disconnect, stop, and app close, including bounded waiting for bot end events (runtime soak testing remains)
 
 ## Phase 3 — Permitted discovery and data
 - [x] Inspect only blocks already present in the connected client's loaded-world representation
