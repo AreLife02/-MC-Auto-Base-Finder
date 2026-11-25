@@ -79,7 +79,7 @@ function App() {
         </section> :
         page === 'Bot Manager' ? <BotManager accounts={accounts} onRefresh={refresh} onGoAccounts={() => setPage('Accounts')} /> :
         page === 'Discovery' ? <Discovery accounts={accounts} /> :
-        page === 'Base Finder' ? <BaseFinder accounts={accounts} /> :
+        page === 'Base Finder' ? <BaseFinder /> :
         page === 'Settings' ? <Settings accounts={accounts} onRefresh={refresh} /> :
         page === 'Notifications' || page === 'History' ? <EventLog page={page} /> :
         <ComingSoon page={page} />}
@@ -179,7 +179,7 @@ function Settings({ accounts, onRefresh }: { accounts: AccountProfile[]; onRefre
   </section>;
 }
 
-function BaseFinder({ accounts }: { accounts: AccountProfile[] }) {
+function BaseFinder() {
   const [regions, setRegions] = useState<DiscoveryRegion[]>([]);
   const [selectedServer, setSelectedServer] = useState('all');
   const [search, setSearch] = useState('');
