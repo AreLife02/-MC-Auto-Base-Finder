@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('mcFinder', {
   stopBot: id => ipcRenderer.invoke('bot:stop', id),
   sendChat: (id, message) => ipcRenderer.invoke('bot:send', id, message),
   getChatHistory: id => ipcRenderer.invoke('bot:history', id),
+  openMicrosoftLink: () => ipcRenderer.invoke('auth:open-microsoft'),
+  copyText: value => ipcRenderer.invoke('clipboard:write', value),
   onBotEvent: callback => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('bot:event', listener);
