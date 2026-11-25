@@ -36,7 +36,7 @@
 
 - Electron + React + TypeScript + Vite
 - Node.js main process with context isolation, sandboxing, and a scoped preload bridge
-- IPC handlers restricted to the active renderer's trusted main frame and expected origin
+- IPC handlers restricted to the active renderer's trusted main frame and expected origin; profile-scoped IPC actions also require a generated UUID identifier
 - Mineflayer for Minecraft Java sessions
 - Local JSON persistence for profiles, discovered targets, and exploration progress
 - Configurable per-profile RTP commands with bounded teleport confirmation
