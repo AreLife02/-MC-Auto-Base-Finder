@@ -74,6 +74,18 @@ describe('local application event history', () => {
     expect((await createEventStore(file).list()).map(event => event.title)).toEqual(['First event']);
   });
 
+  it('recovers from a nonempty primary array containing no valid events without overwriting its backup', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-events-invalid-records-'));
+    directories.push(directory);
+    const file = join(directory, 'events.json');
+    await writeFile(file, JSON.stringify([{ invalid: true }]), 'utf8');
+    await writeFile(file + '.bak', JSON.stringify([{ type: 'bot-status', title: 'Recovered event' }]), 'utf8');
+    const store = createEventStore(file);
+    expect((await store.list()).map(event => event.title)).toEqual(['Recovered event']);
+    await store.append({ type: 'bot-status', title: 'New event' });
+    expect(JSON.parse(await readFile(file + '.bak', 'utf8'))[0].title).toBe('Recovered event');
+  });
+
   it('does not silently replace event history when both primary and backup are corrupt', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'mc-finder-events-corrupt-'));
     directories.push(directory);

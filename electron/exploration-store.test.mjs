@@ -62,6 +62,18 @@ describe('persistent exploration progress', () => {
     expect(await createExplorationStore(file).getVisited('play.example:25565', 'minecraft:overworld')).toEqual(new Set(['1,2']));
   });
 
+  it('recovers from a nonempty primary array containing no valid cells without overwriting its backup', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-progress-invalid-records-'));
+    directories.push(directory);
+    const file = join(directory, 'progress.json');
+    await writeFile(file, JSON.stringify([{ invalid: true }]), 'utf8');
+    await writeFile(file + '.bak', JSON.stringify([record('7,8')]), 'utf8');
+    const store = createExplorationStore(file);
+    expect(await store.getVisited('play.example:25565', 'minecraft:overworld')).toEqual(new Set(['7,8']));
+    await store.markVisited('play.example:25565', 'minecraft:overworld', '9,10');
+    expect(JSON.parse(await readFile(file + '.bak', 'utf8')).map(item => item.cellKey)).toEqual(['7,8']);
+  });
+
   it('fails visibly when both exploration progress files are invalid', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'mc-finder-progress-corrupt-'));
     directories.push(directory);

@@ -42,7 +42,9 @@ function createEventStore(filePath, options = {}) {
   async function readSnapshot(file) {
     const parsed = JSON.parse(await fs.readFile(file, 'utf8'));
     if (!Array.isArray(parsed)) throw new Error('Event history must be a JSON array.');
-    return parsed.map(normalizeEvent).filter(Boolean).slice(-limit);
+    const normalized = parsed.map(normalizeEvent).filter(Boolean).slice(-limit);
+    if (parsed.length > 0 && normalized.length === 0) throw new Error('Event history contains no valid events.');
+    return normalized;
   }
 
   async function readDirect() {
@@ -69,7 +71,7 @@ function createEventStore(filePath, options = {}) {
     try {
       try {
         const current = JSON.parse(await fs.readFile(filePath, 'utf8'));
-        if (Array.isArray(current)) {
+        if (Array.isArray(current) && (current.length === 0 || current.some(event => normalizeEvent(event)))) {
           await fs.copyFile(filePath, backupTemporaryPath);
           await fs.rename(backupTemporaryPath, backupPath);
         }

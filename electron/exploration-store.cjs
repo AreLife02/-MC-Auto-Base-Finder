@@ -35,7 +35,9 @@ function createExplorationStore(filePath) {
   async function readSnapshot(file) {
     const parsed = JSON.parse(await fs.readFile(file, 'utf8'));
     if (!Array.isArray(parsed)) throw new Error('Exploration progress must be a JSON array.');
-    return mergeRecords([], parsed);
+    const normalized = mergeRecords([], parsed);
+    if (parsed.length > 0 && normalized.length === 0) throw new Error('Exploration progress contains no valid records.');
+    return normalized;
   }
 
   async function readDirect() {
@@ -62,7 +64,7 @@ function createExplorationStore(filePath) {
     try {
       try {
         const current = JSON.parse(await fs.readFile(filePath, 'utf8'));
-        if (Array.isArray(current)) {
+        if (Array.isArray(current) && (current.length === 0 || current.some(record => normalizeRecord(record)))) {
           await fs.copyFile(filePath, backupTemporaryPath);
           await fs.rename(backupTemporaryPath, backupPath);
         }
