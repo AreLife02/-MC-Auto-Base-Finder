@@ -90,9 +90,14 @@ function createRtpManager(options = {}) {
         bot.on('kicked', onKicked);
         bot.on('error', onError);
         timer = schedule(() => finish(new Error('RTP timed out; no teleport was confirmed. Check the configured command and server response.')), timeoutMs);
-        bot.chat(command);
       } catch (error) {
         finish(new Error('Unable to initialize RTP request: ' + (error.message || String(error))));
+        return;
+      }
+      try {
+        bot.chat(command);
+      } catch (error) {
+        finish(new Error('Unable to send RTP command: ' + (error.message || String(error))));
       }
     });
   }
