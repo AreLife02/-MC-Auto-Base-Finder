@@ -897,6 +897,14 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
+async function waitForDiscoveryScans(timeoutMs = 30000) {
+  const deadline = Date.now() + timeoutMs;
+  while (discoveryBusy.size > 0 && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  return discoveryBusy.size === 0;
+}
+
 app.on('before-quit', event => {
   if (!sessionLifecycle.beginShutdown()) return;
   for (const accountId of rtpTasks.keys()) cancelRtpDiscovery(accountId);
@@ -911,7 +919,11 @@ app.on('before-quit', event => {
     .then(() => {
       for (const accountId of closingAccounts) setAccountStatus(accountId, 'offline', 'Application closing');
     })
-    .then(() => eventStore.flush())
+    .then(async () => {
+      const scansFinished = await waitForDiscoveryScans(30000);
+      if (!scansFinished) recordEvent({ type: 'app-error', level: 'warning', title: 'Discovery shutdown timeout', detail: 'Some in-flight scans did not finish before the shutdown timeout.' });
+      await Promise.all([eventStore.flush(), targetStore.flush(), explorationStore.flush()]);
+    })
     .catch(() => {})
     .finally(() => app.quit());
 });

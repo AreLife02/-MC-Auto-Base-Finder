@@ -114,7 +114,11 @@ function createExplorationStore(filePath) {
     });
   }
 
-  return { read, write, markVisited, getVisited };
+  function flush() {
+    return queue;
+  }
+
+  return { read, write, markVisited, getVisited, flush };
 }
 
 module.exports = { MAX_CELLS, validCellKey, normalizeRecord, mergeRecords, createExplorationStore };

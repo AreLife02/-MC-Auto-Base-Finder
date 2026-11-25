@@ -174,7 +174,11 @@ function createTargetStore(filePath, options = {}) {
     return operation;
   }
 
-  return { read, write, upsert, search: async filters => filterTargets(await read(), filters) };
+  function flush() {
+    return writeQueue;
+  }
+
+  return { read, write, upsert, flush, search: async filters => filterTargets(await read(), filters) };
 }
 
 module.exports = { MAX_TARGETS, targetKey, normalizeTarget, mergeTargets, filterTargets, createTargetStore };
