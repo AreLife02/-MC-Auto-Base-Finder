@@ -24,6 +24,7 @@ const { toPublicAccount, resolveAuthCacheDirectory } = require('./account-profil
 
 const isDev = !app.isPackaged;
 let mainWindow;
+let shutdownExitAllowed = false;
 const sessionLifecycle = createSessionLifecycle();
 const sessionStartManager = createSessionStartManager();
 const explorationStartManager = createExplorationStartManager();
@@ -959,13 +960,14 @@ async function waitForDiscoveryScans(timeoutMs = 30000) {
 }
 
 app.on('before-quit', event => {
+  if (shutdownExitAllowed) return;
+  event.preventDefault();
   if (!sessionLifecycle.beginShutdown()) return;
   for (const accountId of rtpTasks.keys()) cancelRtpDiscovery(accountId);
   rtpManager.cancelAll();
   for (const accountId of reconnectTimers.keys()) clearReconnect(accountId, true);
   for (const accountId of discoveryTimers.keys()) stopDiscovery(accountId, 'Application closing');
   for (const accountId of explorationTasks.keys()) stopExploration(accountId, 'Application closing');
-  event.preventDefault();
   const closingAccounts = Array.from(sessions.keys());
   Promise.resolve(sessions.size ? shutdownSessions(sessions, 1500) : [])
     .catch(() => [])
@@ -978,5 +980,8 @@ app.on('before-quit', event => {
       await Promise.all([eventStore.flush(), targetStore.flush(), explorationStore.flush()]);
     })
     .catch(() => {})
-    .finally(() => app.quit());
+    .finally(() => {
+      shutdownExitAllowed = true;
+      app.quit();
+    });
 });
