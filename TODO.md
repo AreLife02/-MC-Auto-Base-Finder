@@ -88,10 +88,11 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Discovery scans re-check session identity and generation after asynchronous reads so stale results do not emit events or stop a newer scan.
 - [x] Old bot sessions cannot update the current account state or cancel new session work through delayed lifecycle events.
 - [x] IPC handlers validate the active BrowserWindow main frame and the expected packaged renderer URL or exact local development origin.
+- [x] Profile-scoped IPC actions reject non-v4 or malformed account identifiers before reaching bot, RTP, discovery, or profile operations.
 - [x] Added IPC sender validation tests for wrong windows, subframes, external origins, and spoofed development hostnames.
 - [x] Repeated `before-quit` events are prevented from bypassing graceful shutdown; pending exploration starts are cancelled before shutdown.
 - [ ] Run the full automated test suite and Windows packaging on the current branch HEAD.
-- [ ] Confirm a workflow run actually executes steps for the current HEAD; previous PR runs had empty step arrays.
+- [ ] Confirm a workflow run actually executes steps for the current HEAD; the latest inspectable PR run (`45695527173`, head `3afac2e`) failed with an empty job step list even after a retry. Current HEAD `3aae5d37` has no associated PR-triggered run returned by the available GitHub status endpoint.
 
 ## Latest branch hardening — awaiting CI verification
 
