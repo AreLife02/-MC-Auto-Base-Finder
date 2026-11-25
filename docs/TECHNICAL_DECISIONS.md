@@ -1,0 +1,27 @@
+# Architecture and technical decisions
+
+## Desktop boundary
+
+The Electron main process owns local persistence and future network clients. The renderer is a React UI and receives only narrow, validated operations through `electron/preload.cjs`. Context isolation is enabled, Node integration is disabled, and the renderer is sandboxed.
+
+## Current data
+
+Account profiles are stored under Electron's per-user application data directory in `accounts.json`. They contain a display name, server host, port, selected Java version, local status, and creation timestamp. They do not contain credentials, Microsoft refresh tokens, or webhook secrets.
+
+The current add/list/remove operations are real local persistence. The status is deliberately always `offline` until the Mineflayer lifecycle manager is implemented.
+
+## Minecraft protocol
+
+Mineflayer is selected because it exposes entity and block data from the connected client and has a maintained Prismarine ecosystem. Upstream Mineflayer release notes record Minecraft 1.21.11 support in the 4.35.0 line; the project currently depends on the compatible 4.37.1 range. This must still be verified by a local integration test against the exact target server and proxy.
+
+## Viewer decision
+
+Prismarine Viewer is the first candidate for the Map module because it can render a Mineflayer bot's client-side world without building a second Minecraft renderer. Its documented compatibility list names 1.21.4 as the latest 1.21 minor explicitly, and says other versions of the same major use the closest supported textures/models. Therefore it is a promising rendering candidate, not yet a verified exact 1.21.11 visual match. Before adding it, measure memory/CPU on the target PC and test an isolated viewer window/embedded local endpoint.
+
+## Discovery invariant
+
+Only inspect blocks/chunks already delivered to the bot by the server and currently present in the client's loaded world. Never query hidden server state, force-load remote chunks, evade anti-cheat, or automate movement to scan a server that disallows it. The first discovery integration test must use a local test world or a server that explicitly permits this behaviour.
+
+## Scale plan
+
+Do not launch many clients by default. Measure one bot first, then 2, 5, and 10, recording process memory, CPU, reconnect rate, and server policy. A 30-account data model is not evidence that 30 live connections are safe or performant.
