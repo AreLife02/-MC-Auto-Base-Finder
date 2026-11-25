@@ -9,7 +9,12 @@ let mainWindow;
 const sessions = new Map();
 const accountStatuses = new Map();
 const chatHistory = new Map();
+const reconnectAttempts = new Map();
+const reconnectTimers = new Map();
 const MAX_CHAT_MESSAGES = 200;
+const MAX_RECONNECT_ATTEMPTS = 5;
+const RECONNECT_BASE_DELAY_MS = 2000;
+const RECONNECT_MAX_DELAY_MS = 30000;
 
 function accountFile() {
   return path.join(app.getPath('userData'), 'accounts.json');
@@ -58,7 +63,38 @@ function pushChat(accountId, direction, message) {
   emitBotEvent(accountId, 'chat', entry);
 }
 
+function clearReconnect(accountId, resetAttempts = false) {
+  const timer = reconnectTimers.get(accountId);
+  if (timer) clearTimeout(timer);
+  reconnectTimers.delete(accountId);
+  if (resetAttempts) reconnectAttempts.delete(accountId);
+}
+
+function scheduleReconnect(accountId) {
+  if (reconnectTimers.has(accountId) || sessions.has(accountId)) return;
+  const attempts = reconnectAttempts.get(accountId) || 0;
+  if (attempts >= MAX_RECONNECT_ATTEMPTS) {
+    setAccountStatus(accountId, 'error', 'Reconnect limit reached. Start the bot manually to try again.');
+    reconnectAttempts.delete(accountId);
+    return;
+  }
+
+  const nextAttempt = attempts + 1;
+  const delay = Math.min(RECONNECT_BASE_DELAY_MS * (2 ** (nextAttempt - 1)), RECONNECT_MAX_DELAY_MS);
+  reconnectAttempts.set(accountId, nextAttempt);
+  setAccountStatus(accountId, 'connecting', `Connection lost. Retry ${nextAttempt}/${MAX_RECONNECT_ATTEMPTS} in ${Math.ceil(delay / 1000)}s`);
+
+  const timer = setTimeout(() => {
+    reconnectTimers.delete(accountId);
+    startBot(accountId).catch(error => {
+      setAccountStatus(accountId, 'error', error.message || String(error));
+    });
+  }, delay);
+  reconnectTimers.set(accountId, timer);
+}
+
 async function startBot(accountId) {
+  clearReconnect(accountId);
   const accounts = await readAccounts();
   const account = accounts.find(item => item.id === accountId);
   if (!account) throw new Error('Saved account profile was not found.');
@@ -88,18 +124,20 @@ async function startBot(accountId) {
     throw error;
   }
 
-  const session = { bot, status: 'connecting' };
+  const session = { bot, status: 'connecting', stopRequested: false, kicked: false };
   sessions.set(accountId, session);
   bot.on('login', () => {
     session.status = 'connecting';
     setAccountStatus(accountId, 'connecting', 'Minecraft login accepted; waiting for world spawn');
   });
   bot.on('spawn', () => {
+    clearReconnect(accountId, true);
     session.status = 'online';
     setAccountStatus(accountId, 'online', 'Connected and spawned');
   });
   bot.on('message', message => pushChat(accountId, 'incoming', message.toString()));
   bot.on('kicked', reason => {
+    session.kicked = true;
     session.status = 'error';
     setAccountStatus(accountId, 'error', typeof reason === 'string' ? reason : JSON.stringify(reason));
   });
@@ -109,19 +147,29 @@ async function startBot(accountId) {
   });
   bot.on('end', () => {
     if (sessions.get(accountId) !== session) return;
-    const finalStatus = session.status === 'error' ? 'error' : 'offline';
     sessions.delete(accountId);
-    setAccountStatus(accountId, finalStatus, finalStatus === 'error' ? 'Connection ended after an error' : 'Disconnected');
+    if (session.stopRequested) {
+      setAccountStatus(accountId, 'offline', 'Stopped by user');
+      return;
+    }
+    if (session.kicked) {
+      setAccountStatus(accountId, 'error', 'The server disconnected this bot. Automatic reconnect is paused.');
+      reconnectAttempts.delete(accountId);
+      return;
+    }
+    scheduleReconnect(accountId);
   });
   return { started: true, alreadyRunning: false };
 }
 
 async function stopBot(accountId) {
+  clearReconnect(accountId, true);
   const session = sessions.get(accountId);
   if (!session) {
     setAccountStatus(accountId, 'offline', 'Not connected');
     return true;
   }
+  session.stopRequested = true;
   sessions.delete(accountId);
   const ended = new Promise(resolve => {
     const timeout = setTimeout(resolve, 1500);
@@ -219,6 +267,7 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', event => {
+  for (const accountId of reconnectTimers.keys()) clearReconnect(accountId, true);
   if (sessions.size === 0) return;
   event.preventDefault();
   for (const [accountId, session] of sessions) {
