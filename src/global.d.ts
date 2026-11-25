@@ -14,7 +14,7 @@ declare global {
   }
   interface AppEvent {
     id: string;
-    type: 'bot-status' | 'target-found' | 'rtp' | 'discovery-error' | 'exploration' | 'app-error';
+    type: 'bot-status' | 'target-found' | 'region-alert' | 'rtp' | 'discovery-error' | 'exploration' | 'app-error';
     level: 'info' | 'success' | 'warning' | 'error';
     title: string;
     detail: string;
