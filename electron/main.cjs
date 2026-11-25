@@ -10,9 +10,11 @@ const { chooseExplorationRoute, findPath, isSafeStand, isSafeTransition, standY 
 const { createExplorationStore } = require('./exploration-store.cjs');
 const { createExplorationCoordinator } = require('./exploration-coordinator.cjs');
 const { createAccountStore } = require('./account-store.cjs');
+const { shutdownSessions } = require('./session-shutdown.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
+let quitInProgress = false;
 const sessions = new Map();
 const accountStatuses = new Map();
 const chatHistory = new Map();
@@ -593,10 +595,11 @@ app.on('before-quit', event => {
   for (const accountId of explorationTasks.keys()) stopExploration(accountId, 'Application closing');
   if (sessions.size === 0) return;
   event.preventDefault();
-  for (const [accountId, session] of sessions) {
-    try { session.bot.quit('Application closing'); } catch {}
-    sessions.delete(accountId);
-    setAccountStatus(accountId, 'offline', 'Application closing');
-  }
-  app.quit();
+  if (quitInProgress) return;
+  quitInProgress = true;
+  const closingAccounts = Array.from(sessions.keys());
+  shutdownSessions(sessions, 1500).finally(() => {
+    for (const accountId of closingAccounts) setAccountStatus(accountId, 'offline', 'Application closing');
+    app.quit();
+  });
 });
