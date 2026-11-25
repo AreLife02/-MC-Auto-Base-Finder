@@ -3,20 +3,34 @@ const { normalizeServer } = require('./discovery.cjs');
 
 function analyzeRegions(targets, options = {}) {
   const cellSize = Math.max(16, Math.min(256, Math.floor(Number(options.cellSize) || DEFAULT_CELL_SIZE)));
-  const groups = new Map();
+  const uniqueTargets = new Map();
   for (const target of Array.isArray(targets) ? targets : []) {
-    if (!target || !target.server || !target.dimension || !Number.isFinite(Number(target.x)) || !Number.isFinite(Number(target.z))) continue;
-    const cellX = Math.floor(Number(target.x) / cellSize);
-    const cellZ = Math.floor(Number(target.z) / cellSize);
+    if (!target || !target.server || !target.dimension ||
+      !['spawner', 'shulker', 'container'].includes(target.type) ||
+      !Number.isFinite(Number(target.x)) || !Number.isFinite(Number(target.y)) || !Number.isFinite(Number(target.z))) continue;
     const server = normalizeServer(target.server);
-    const key = [server, target.dimension, cellX, cellZ].join('|');
-    if (!groups.has(key)) groups.set(key, { server, dimension: target.dimension, cellX, cellZ, targets: [] });
+    const x = Math.floor(Number(target.x));
+    const y = Math.floor(Number(target.y));
+    const z = Math.floor(Number(target.z));
+    const key = [server, String(target.dimension), x, y, z].join('|');
+    const previous = uniqueTargets.get(key);
+    if (!previous || String(target.lastSeen || '') > String(previous.lastSeen || '')) {
+      uniqueTargets.set(key, { ...target, server, dimension: String(target.dimension), x, y, z });
+    }
+  }
+
+  const groups = new Map();
+  for (const target of uniqueTargets.values()) {
+    const cellX = Math.floor(target.x / cellSize);
+    const cellZ = Math.floor(target.z / cellSize);
+    const key = [target.server, target.dimension, cellX, cellZ].join('|');
+    if (!groups.has(key)) groups.set(key, { server: target.server, dimension: target.dimension, cellX, cellZ, targets: [] });
     groups.get(key).targets.push(target);
   }
 
   return Array.from(groups.values()).map(group => {
     const counts = { spawner: 0, shulker: 0, container: 0 };
-    for (const target of group.targets) if (Object.hasOwn(counts, target.type)) counts[target.type] += 1;
+    for (const target of group.targets) counts[target.type] += 1;
     const categories = Object.values(counts).filter(count => count > 0).length;
     const scoreBreakdown = {
       spawners: Math.min(counts.spawner, 2) * 35,
@@ -36,9 +50,9 @@ function analyzeRegions(targets, options = {}) {
     if (rawScore > 100) reasons.push(`Raw score ${rawScore} capped at 100`);
     if (!reasons.length) reasons.push('No weighted target category matched');
     const level = score >= 85 ? 'very-high' : score >= 65 ? 'high' : score >= 35 ? 'medium' : 'low';
-    const xs = group.targets.map(target => Number(target.x));
-    const ys = group.targets.map(target => Number(target.y));
-    const zs = group.targets.map(target => Number(target.z));
+    const xs = group.targets.map(target => target.x);
+    const ys = group.targets.map(target => target.y);
+    const zs = group.targets.map(target => target.z);
     return {
       id: [group.server, group.dimension, group.cellX, group.cellZ].join(':'),
       server: group.server,
