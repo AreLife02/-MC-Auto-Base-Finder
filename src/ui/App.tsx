@@ -116,10 +116,13 @@ function Settings({ accounts, onRefresh }: { accounts: AccountProfile[]; onRefre
 
   useEffect(() => {
     setCommand(accounts.find(account => account.id === selectedId)?.rtpCommand || '');
+  }, [accounts, selectedId]);
+
+  useEffect(() => {
     setWebhookUrl('');
     setWebhookMessage('');
     setMessage('');
-  }, [accounts, selectedId]);
+  }, [selectedId]);
 
   async function saveWebhook(event: FormEvent) {
     event.preventDefault();
