@@ -29,6 +29,7 @@ const reconnectTimers = new Map();
 const discoveryTimers = new Map();
 const discoveryGeneration = new Map();
 const discoveryBusy = new Set();
+const discoveryErrorSignatures = new Map();
 const explorationTasks = new Map();
 const rtpTasks = new Map();
 const MAX_STORED_TARGETS = 10000;
@@ -74,12 +75,14 @@ async function scanAccountTargets(accountId, generation = discoveryGeneration.ge
     if (!account) throw new Error('Saved server profile was not found.');
     const found = scanLoadedTargets(session.bot, account, { maxDistance: 48 });
     if (!found.length) {
+      discoveryErrorSignatures.delete(accountId);
       if (generation === discoveryGeneration.get(accountId)) {
         emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: 'No supported targets in the currently loaded area' });
       }
       return;
     }
 
+    discoveryErrorSignatures.delete(accountId);
     const stored = await readTargets();
     const knownKeys = new Set(stored.map(targetKey));
     const newlyFound = found.filter(item => !knownKeys.has(targetKey(item)));
@@ -94,7 +97,14 @@ async function scanAccountTargets(accountId, generation = discoveryGeneration.ge
     emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: newlyFound.length ? `Found ${newlyFound.length} new target(s)` : `Area checked; ${found.length} known target(s) refreshed` });
   } catch (error) {
     if (generation === discoveryGeneration.get(accountId)) {
-      emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'error', detail: error.message || String(error) });
+      const detail = error.message || String(error);
+      const signature = detail.slice(0, 300);
+      const previous = discoveryErrorSignatures.get(accountId);
+      if (!previous || previous.signature !== signature || Date.now() - previous.at > 60000) {
+        recordEvent({ type: 'discovery-error', level: 'error', accountId, title: 'Discovery scan failed', detail });
+        discoveryErrorSignatures.set(accountId, { signature, at: Date.now() });
+      }
+      emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'error', detail });
     }
   } finally {
     discoveryBusy.delete(accountId);
@@ -133,6 +143,7 @@ function stopControls(bot) {
 function stopExploration(accountId, detail = 'Exploration stopped') {
   const task = explorationTasks.get(accountId);
   if (task) {
+    recordEvent({ type: 'exploration', level: 'info', accountId, title: 'Automatic exploration stopped', detail });
     clearInterval(task.timer);
     stopControls(task.bot);
     if (task.cellKey) explorationCoordinator.release(task.serverKey, task.dimensionKey, task.cellKey, accountId);
