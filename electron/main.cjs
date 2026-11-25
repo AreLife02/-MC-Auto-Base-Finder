@@ -999,7 +999,7 @@ app.on('before-quit', event => {
     .then(async () => {
       const scansFinished = await waitForDiscoveryScans(30000);
       if (!scansFinished) recordEvent({ type: 'app-error', level: 'warning', title: 'Discovery shutdown timeout', detail: 'Some in-flight scans did not finish before the shutdown timeout.' });
-      await Promise.all([eventStore.flush(), targetStore.flush(), explorationStore.flush()]);
+      await Promise.all([accountStore.flush(), eventStore.flush(), targetStore.flush(), explorationStore.flush()]);
     })
     .catch(() => {})
     .finally(() => {
