@@ -163,7 +163,7 @@ export default function Discovery({ accounts }: Props) {
     </div>
     <div className="panel discovery-results">
       <div className="panel-head"><div><h3>Potentially interesting regions</h3><p>Heuristic score from nearby discovered targets; not proof of a player base</p></div><span className="subtle-tag">{visibleRegions.length} regions</span></div>
-      {regions.length === 0 ? <div className="empty-state"><p>Region analysis will appear after targets are discovered.</p></div> :
+      {visibleRegions.length === 0 ? <div className="empty-state"><p>Region analysis will appear after targets are discovered.</p></div> :
         <div className="target-table-wrap"><table className="target-table"><thead><tr><th>INTEREST</th><th>SCORE</th><th>COORDINATES</th><th>SPAWNERS</th><th>SHULKERS</th><th>CONTAINERS</th></tr></thead><tbody>
           {visibleRegions.slice(0, 100).map(region => <tr key={region.id}><td><span className={'target-type ' + region.level}>{region.level.replace('-', ' ')}</span></td><td className="target-coords">{region.score}/100</td><td className="target-coords">{region.x}, {region.y}, {region.z}</td><td>{region.counts.spawner}</td><td>{region.counts.shulker}</td><td>{region.counts.container}</td></tr>)}
         </tbody></table></div>}
