@@ -7,12 +7,13 @@ declare global {
     host: string;
     port: number;
     version: string;
+    rtpCommand?: string;
     status: 'offline' | 'connecting' | 'online' | 'error';
     createdAt: string;
   }
   interface BotEvent {
     accountId: string;
-    type: 'status' | 'chat' | 'auth-code' | 'discovery-targets' | 'discovery-status' | 'exploration-status' | 'exploration-position' | 'bot-position';
+    type: 'status' | 'chat' | 'auth-code' | 'rtp-status' | 'discovery-targets' | 'discovery-status' | 'exploration-status' | 'exploration-position' | 'bot-position';
     status?: AccountProfile['status'];
     detail?: string;
     message?: string;
@@ -23,6 +24,7 @@ declare global {
     targets?: DiscoveryTarget[];
     total?: number;
     discoveryStatus?: 'scanning' | 'stopped' | 'error';
+    rtpStatus?: 'waiting' | 'success' | 'error';
     explorationStatus?: 'moving' | 'recovering' | 'stopped';
     position?: { x: number; y: number; z: number };
     goal?: { x: number; y: number; z: number };
@@ -70,6 +72,8 @@ declare global {
       listAccounts: () => Promise<AccountProfile[]>;
       addAccount: (input: { name: string; host: string; port: number; version: string }) => Promise<AccountProfile>;
       removeAccount: (id: string) => Promise<boolean>;
+      setRtpCommand: (id: string, command: string) => Promise<AccountProfile>;
+      startRtpDiscovery: (id: string) => Promise<{ started: boolean; position: { x: number; y: number; z: number }; dimension: string }>;
       startBot: (id: string) => Promise<{ started: boolean; alreadyRunning: boolean }>;
       stopBot: (id: string) => Promise<boolean>;
       sendChat: (id: string, message: string) => Promise<boolean>;
