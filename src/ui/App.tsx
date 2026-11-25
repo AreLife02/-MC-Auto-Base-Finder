@@ -79,6 +79,7 @@ function App() {
         </section> :
         page === 'Bot Manager' ? <BotManager accounts={accounts} onRefresh={refresh} onGoAccounts={() => setPage('Accounts')} /> :
         page === 'Discovery' ? <Discovery accounts={accounts} /> :
+        page === 'Settings' ? <Settings accounts={accounts} onRefresh={refresh} /> :
         <ComingSoon page={page} />}
       </div>
       <footer className="statusbar"><span><i /> ALL SYSTEMS IDLE</span><span>{appInfo ? `APP v${appInfo.version} · ${appInfo.platform.toUpperCase()}` : 'DESKTOP PREVIEW'} <b>·</b> MINECRAFT JAVA 1.21.11 TARGET</span></footer>
@@ -92,6 +93,56 @@ function App() {
       <div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setShowAdd(false)}>Cancel</button><button className="primary-button" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div>
     </form></div>}
   </div>;
+}
+
+
+function Settings({ accounts, onRefresh }: { accounts: AccountProfile[]; onRefresh: () => Promise<void> }) {
+  const [selectedId, setSelectedId] = useState('');
+  const [command, setCommand] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const selected = accounts.find(account => account.id === selectedId);
+
+  useEffect(() => {
+    if (!selectedId && accounts.length) setSelectedId(accounts[0].id);
+    if (selectedId && !accounts.some(account => account.id === selectedId)) setSelectedId(accounts[0]?.id || '');
+  }, [accounts, selectedId]);
+
+  useEffect(() => {
+    setCommand(accounts.find(account => account.id === selectedId)?.rtpCommand || '');
+    setMessage('');
+  }, [accounts, selectedId]);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedId) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      await window.mcFinder.setRtpCommand(selectedId, command);
+      await onRefresh();
+      setMessage('RTP command saved for this server profile.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section>
+    <div className="page-heading"><div><div className="eyebrow">APPLICATION CONFIGURATION</div><h1>Settings</h1><p>Configure server-specific behavior without hardcoding commands into the application.</p></div></div>
+    <form className="panel" onSubmit={save}>
+      <div className="panel-head"><div><h3>Random teleport command</h3><p>Optional server command used before a fresh loaded-area discovery scan.</p></div><span className="subtle-tag">PER SERVER</span></div>
+      {accounts.length === 0 ? <div className="empty-state"><p>Add a server profile before configuring its RTP command.</p></div> : <>
+        <label>Server profile<select value={selectedId} onChange={event => setSelectedId(event.target.value)}>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} — {account.host}:{account.port}</option>)}</select></label>
+        <label>RTP command<input maxLength={128} placeholder="/rtp" value={command} onChange={event => setCommand(event.target.value)} /></label>
+        <p className="form-note">Enter the exact slash command accepted by this server, for example /rtp or /wild. Leave empty to disable RTP. The app sends it once, then waits for a real position or dimension change before scanning. Unsupported commands are not retried automatically.</p>
+        <div className="modal-actions"><button className="primary-button" disabled={busy || !selected}>{busy ? 'Saving…' : 'Save command'}</button></div>
+      </>}
+      {message && <div className={message.includes('saved') ? 'notice' : 'error-banner'}>{message}</div>}
+    </form>
+    <div className="notice"><strong>Safety:</strong> Configure RTP only on servers that explicitly allow bot commands and discovery. The application does not attempt to bypass server restrictions.</div>
+  </section>;
 }
 
 function Dashboard({ accounts, onlineCount, onAdd }: { accounts: AccountProfile[]; onlineCount: number; onAdd: () => void }) {
