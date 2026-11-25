@@ -469,8 +469,8 @@ function emitBotEvent(accountId, type, data = {}) {
 function setAccountStatus(accountId, status, detail = '') {
   const previous = accountStatuses.get(accountId);
   accountStatuses.set(accountId, status);
-  if (status !== previous && ['online', 'offline', 'error'].includes(status)) {
-    recordEvent({ type: 'bot-status', level: status === 'online' ? 'success' : status === 'error' ? 'error' : 'info', accountId, title: status === 'online' ? 'Bot connected' : status === 'offline' ? 'Bot disconnected' : 'Bot connection error', detail });
+  if (status !== previous && ['online', 'offline', 'recovering', 'error'].includes(status)) {
+    recordEvent({ type: 'bot-status', level: status === 'online' ? 'success' : status === 'error' ? 'error' : status === 'recovering' ? 'warning' : 'info', accountId, title: status === 'online' ? 'Bot connected' : status === 'offline' ? 'Bot disconnected' : status === 'recovering' ? 'Bot recovering after death' : 'Bot connection error', detail });
   }
   emitBotEvent(accountId, 'status', { status, detail });
 }
@@ -548,7 +548,7 @@ async function startBot(accountId) {
     throw error;
   }
 
-  const session = { bot, status: 'connecting', stopRequested: false, kicked: false };
+  const session = { bot, status: 'connecting', stopRequested: false, kicked: false, dead: false, resumeDiscoveryAfterRespawn: false };
   sessions.set(accountId, session);
   bot.on('login', () => {
     session.status = 'connecting';
@@ -563,6 +563,30 @@ async function startBot(accountId) {
       position: { x: position.x, y: position.y, z: position.z },
       dimension: bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown'
     });
+  });
+  bot.on('death', () => {
+    if (sessions.get(accountId) !== session || session.dead) return;
+    session.dead = true;
+    session.resumeDiscoveryAfterRespawn = discoveryTimers.has(accountId);
+    stopExploration(accountId, 'Bot died; movement stopped until respawn');
+    stopDiscovery(accountId, 'Bot died; discovery paused until respawn');
+    session.status = 'recovering';
+    setAccountStatus(accountId, 'recovering', 'Bot died. Waiting for the server to respawn this client.');
+  });
+  bot.on('respawn', () => {
+    if (sessions.get(accountId) !== session || !session.dead) return;
+    session.dead = false;
+    session.status = 'online';
+    setAccountStatus(accountId, 'online', 'Bot respawned successfully.');
+    if (session.resumeDiscoveryAfterRespawn) {
+      session.resumeDiscoveryAfterRespawn = false;
+      const timer = setTimeout(() => {
+        if (sessions.get(accountId) === session && session.status === 'online' && sessionLifecycle.canStart()) {
+          startDiscovery(accountId).catch(error => emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'error', detail: error.message || String(error) }));
+        }
+      }, 1500);
+      if (typeof timer.unref === 'function') timer.unref();
+    }
   });
   bot.on('message', message => pushChat(accountId, 'incoming', message.toString()));
   bot.on('kicked', reason => {
