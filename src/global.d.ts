@@ -9,7 +9,7 @@ declare global {
     version: string;
     rtpCommand?: string;
     discordWebhookConfigured?: boolean;
-    status: 'offline' | 'connecting' | 'online' | 'error';
+    status: 'offline' | 'connecting' | 'online' | 'recovering' | 'error';
     createdAt: string;
   }
   interface AppEvent {
