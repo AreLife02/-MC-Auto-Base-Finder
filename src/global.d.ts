@@ -36,6 +36,8 @@ declare global {
       stopBot: (id: string) => Promise<boolean>;
       sendChat: (id: string, message: string) => Promise<boolean>;
       getChatHistory: (id: string) => Promise<ChatEntry[]>;
+      openMicrosoftLink: () => Promise<void>;
+      copyText: (value: string) => Promise<boolean>;
       onBotEvent: (callback: (event: BotEvent) => void) => () => void;
       getAppInfo: () => Promise<{ version: string; platform: string; packaged: boolean }>;
     };
