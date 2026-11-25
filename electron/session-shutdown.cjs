@@ -44,4 +44,9 @@ function shutdownSessions(sessions, timeoutMs = 1500) {
   });
 }
 
-module.exports = { waitForBotEnd, shutdownSessions };
+function canPublishStoppedStatus(accountId, sessions, sessionStartManager) {
+  return !sessions.has(accountId) &&
+    !(sessionStartManager && sessionStartManager.isStarting(accountId));
+}
+
+module.exports = { waitForBotEnd, shutdownSessions, canPublishStoppedStatus };
