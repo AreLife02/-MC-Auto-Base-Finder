@@ -211,8 +211,8 @@ describe('persistent discovery target store', () => {
     const store = createTargetStore(file);
     const firstWrite = store.upsert([sample({ x: 10 })]);
     const staleWrite = store.upsertWithChanges([sample({ x: 99 })], { isCurrent: () => false });
-    await Promise.all([firstWrite, staleWrite]);
-    expect(staleWrite).resolves.toMatchObject({ cancelled: true, newlyAdded: [] });
+    const [, staleResult] = await Promise.all([firstWrite, staleWrite]);
+    expect(staleResult).toMatchObject({ cancelled: true, newlyAdded: [] });
     expect((await store.read()).map(target => target.x)).toEqual([10]);
   });
 
