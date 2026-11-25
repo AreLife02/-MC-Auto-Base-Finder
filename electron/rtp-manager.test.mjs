@@ -17,7 +17,7 @@ describe('configurable RTP manager', () => {
   it('accepts only a single slash command', () => {
     expect(validateRtpCommand(' /rtp ')).toBe('/rtp');
     expect(() => validateRtpCommand('rtp')).toThrow('slash command');
-    expect(() => validateRtpCommand('/rtp\n/op')).toThrow('single slash command');
+    expect(() => validateRtpCommand('/rtp\\n/op')).toThrow('single slash command');
     expect(() => validateRtpCommand('')).toThrow('Configure an RTP command');
   });
 
@@ -55,6 +55,23 @@ describe('configurable RTP manager', () => {
     await assertion;
     expect(manager.has('a')).toBe(false);
     expect(bot.listenerCount('death')).toBe(0);
+  });
+
+  it.each([
+    ['end', undefined, 'Bot disconnected'],
+    ['kicked', 'You are not allowed to use RTP', 'kicked before RTP'],
+    ['error', new Error('socket closed'), 'connection failed before RTP']
+  ])('rejects and removes listeners when the bot emits %s', async (event, payload, message) => {
+    const manager = createRtpManager();
+    const bot = fakeBot();
+    const pending = manager.start('a', bot, '/rtp');
+    const assertion = expect(pending).rejects.toThrow(message);
+    bot.emit(event, payload);
+    await assertion;
+    expect(manager.has('a')).toBe(false);
+    for (const name of ['move', 'spawn', 'respawn', 'death', 'end', 'kicked', 'error']) {
+      expect(bot.listenerCount(name)).toBe(0);
+    }
   });
 
   it('times out without a teleport and allows retry', async () => {
