@@ -18,6 +18,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Account-profile store exposes a flush barrier and is included in graceful shutdown
 - [~] CI dependency installation, typecheck, automated tests, renderer build, and Windows NSIS packaging (last successful run: `45688245097` on `5be6db...`; recent newer-head attempts failed before runner allocation, with no steps executed; rerun and verify the current PR head)
 - [ ] Install and verify the Windows installer on a clean Windows 11 environment
+- [ ] Configure a production code-signing certificate and sign the Windows installer before public distribution
 
 ## Phase 2 — Account and bot management
 - [~] Multiple saved profiles and independent Mineflayer session lifecycle
