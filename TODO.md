@@ -26,6 +26,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Periodic discovery scan with a bounded radius
 - [x] Local target registry with coordinate deduplication and first/last-seen tracking
 - [x] Search and filter recorded targets
+- [x] Share server-scoped discoveries across bot profiles and paginate the target list
 - [~] Automated coverage for classification, loaded-world scanning, storage, and deduplication (local test-world integration remains outstanding)
 
 ## Phase 4 — Region analysis and map
