@@ -247,6 +247,7 @@ async function startRtpDiscovery(accountId) {
           throw new Error('Bot disconnected while waiting for the previous scan.');
         }
         if (Date.now() >= deadline) {
+          stopDiscovery(accountId, 'Previous discovery scan timed out; repeated RTP discovery stopped');
           throw new Error('The previous discovery scan did not finish within 30 seconds; repeated RTP discovery stopped.');
         }
         await new Promise(resolve => setTimeout(resolve, 100));
