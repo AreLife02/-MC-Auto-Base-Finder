@@ -21,7 +21,7 @@ const { waitForLoadedArea } = require('./world-readiness.cjs');
 const { createEventStore } = require('./event-store.cjs');
 const { validateDiscordWebhookUrl, sendDiscordWebhook } = require('./discord-webhook.cjs');
 const { toPublicAccount, resolveAuthCacheDirectory } = require('./account-profile.cjs');
-const { isTrustedIpcSender } = require('./ipc-security.cjs');
+const { isTrustedIpcSender, isValidAccountId } = require('./ipc-security.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -800,11 +800,22 @@ async function stopBot(accountId) {
   return true;
 }
 
+const ACCOUNT_ID_IPC_CHANNELS = new Set([
+  'accounts:set-rtp-command', 'accounts:set-discord-webhook', 'accounts:remove',
+  'exploration:start', 'exploration:state', 'exploration:stop',
+  'rtp:start-discovery', 'rtp:cancel', 'rtp:state',
+  'discovery:start', 'discovery:stop',
+  'bot:start', 'bot:stop', 'bot:send', 'bot:history'
+]);
+
 function handleIpc(channel, listener) {
   ipcMain.handle(channel, (event, ...args) => {
     const packagedRendererUrl = pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).href;
     if (!isTrustedIpcSender(event, mainWindow && mainWindow.webContents, packagedRendererUrl, isDev)) {
       throw new Error('Unauthorized IPC request.');
+    }
+    if (ACCOUNT_ID_IPC_CHANNELS.has(channel) && !isValidAccountId(args[0])) {
+      throw new Error('Invalid account identifier.');
     }
     return listener(event, ...args);
   });
