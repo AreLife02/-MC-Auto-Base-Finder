@@ -568,7 +568,7 @@ function registerIpc() {
     if (!name || name.length > 40) throw new Error('Account label must be 1–40 characters.');
     if (!host || host.length > 253 || /[\s/]/.test(host)) throw new Error('Enter a valid server host name or IP.');
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Port must be between 1 and 65535.');
-    const account = { id: crypto.randomUUID(), name, host, port, version, status: 'offline', createdAt: new Date().toISOString() };
+    const account = { id: crypto.randomUUID(), name, host, port, version, rtpCommand: '', status: 'offline', createdAt: new Date().toISOString() };
     await accountStore.update(accounts => [...accounts, account]);
     return account;
   });
