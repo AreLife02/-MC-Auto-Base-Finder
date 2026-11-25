@@ -8,7 +8,7 @@ The Electron main process owns local persistence and future network clients. The
 
 Account profiles are stored under Electron's per-user application data directory in `accounts.json`. They contain a display name, server host, port, selected Java version, local status, and creation timestamp. They do not contain credentials, Microsoft refresh tokens, or webhook secrets.
 
-The current add/list/remove operations are real local persistence. The status is deliberately always `offline` until the Mineflayer lifecycle manager is implemented.
+The add/list/remove operations are real local persistence. A single Mineflayer session can connect, report lifecycle events, receive/send chat, and shut down. Transient disconnects trigger at most five automatic retries with exponential backoff (2, 4, 8, 16, and 30 seconds); an explicit server kick pauses retries. The exact target server and proxy still require integration testing.
 
 ## Minecraft protocol
 
