@@ -102,6 +102,9 @@ function Settings({ accounts, onRefresh }: { accounts: AccountProfile[]; onRefre
   const [command, setCommand] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [webhookBusy, setWebhookBusy] = useState(false);
+  const [webhookMessage, setWebhookMessage] = useState('');
   const selected = accounts.find(account => account.id === selectedId);
 
   useEffect(() => {
@@ -111,8 +114,28 @@ function Settings({ accounts, onRefresh }: { accounts: AccountProfile[]; onRefre
 
   useEffect(() => {
     setCommand(accounts.find(account => account.id === selectedId)?.rtpCommand || '');
+    setWebhookUrl('');
+    setWebhookMessage('');
     setMessage('');
   }, [accounts, selectedId]);
+
+  async function saveWebhook(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedId) return;
+    if (!webhookUrl.trim() && selected?.discordWebhookConfigured && !window.confirm('Remove the saved Discord webhook for this profile?')) return;
+    setWebhookBusy(true);
+    setWebhookMessage('');
+    try {
+      const result = await window.mcFinder.setDiscordWebhook(selectedId, webhookUrl);
+      await onRefresh();
+      setWebhookUrl('');
+      setWebhookMessage(result.configured ? 'Discord webhook saved securely on this device.' : 'Discord webhook removed.');
+    } catch (error) {
+      setWebhookMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setWebhookBusy(false);
+    }
+  }
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -142,7 +165,16 @@ function Settings({ accounts, onRefresh }: { accounts: AccountProfile[]; onRefre
       </>}
       {message && <div className={message.includes('saved') ? 'notice' : 'error-banner'}>{message}</div>}
     </form>
-    <div className="notice"><strong>Safety:</strong> Configure RTP only on servers that explicitly allow bot commands and discovery. The application does not attempt to bypass server restrictions.</div>
+    <form className="panel" onSubmit={saveWebhook}>
+      <div className="panel-head"><div><h3>Discord notifications</h3><p>Optional delivery of bot, discovery, and RTP events.</p></div><span className="subtle-tag">{selected?.discordWebhookConfigured ? 'CONFIGURED' : 'NOT CONFIGURED'}</span></div>
+      {accounts.length === 0 ? <div className="empty-state"><p>Add a server profile before configuring Discord notifications.</p></div> : <>
+        <label>Webhook URL<input type="password" autoComplete="off" maxLength={300} placeholder={selected?.discordWebhookConfigured ? 'Saved securely — enter a new URL to replace' : 'https://discord.com/api/webhooks/...'} value={webhookUrl} onChange={event => setWebhookUrl(event.target.value)} /></label>
+        <p className="form-note">Webhook URLs are encrypted with Windows secure storage and are never returned to the renderer or written to event logs. Leave the field empty and save to remove an existing webhook. Discord delivery is optional; in-app history works without it.</p>
+        <div className="modal-actions"><button className="primary-button" disabled={webhookBusy || !selected}>{webhookBusy ? 'Saving…' : selected?.discordWebhookConfigured && !webhookUrl ? 'Remove webhook' : 'Save webhook'}</button></div>
+      </>}
+      {webhookMessage && <div className={webhookMessage.includes('securely') || webhookMessage.includes('removed') ? 'notice' : 'error-banner'}>{webhookMessage}</div>}
+    </form>
+    <div className="notice"><strong>Safety:</strong> Configure RTP only on servers that explicitly allow bot commands and discovery. Discord delivery is opt-in and uses a securely stored webhook.</div>
   </section>;
 }
 
