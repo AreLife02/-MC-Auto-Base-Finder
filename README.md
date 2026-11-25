@@ -51,7 +51,7 @@ The application must not bypass anti-cheat, access hidden/unloaded world data, o
 
 ## Privacy
 
-Account profiles currently contain user-defined labels, server host/port, and Minecraft version. Authentication tokens and credentials must remain in operating-system-protected local storage and must never be committed. Do not share logs containing private server details.
+Account profiles contain user-defined labels, server host/port, and Minecraft version. Microsoft device-flow tokens are cached locally in a separate per-profile application-data directory; profile removal attempts to delete that cache. The app does not currently add an extra encryption layer to this cache, so treat the Windows user-data folder as sensitive and protect your Windows account. Credentials and tokens must never be committed. Do not share logs containing private server details.
 
 ## Project status
 
