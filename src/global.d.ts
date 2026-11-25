@@ -74,6 +74,7 @@ declare global {
       removeAccount: (id: string) => Promise<boolean>;
       setRtpCommand: (id: string, command: string) => Promise<AccountProfile>;
       startRtpDiscovery: (id: string) => Promise<{ started: boolean; position: { x: number; y: number; z: number }; dimension: string }>;
+      cancelRtp: (id: string) => Promise<boolean>;
       startBot: (id: string) => Promise<{ started: boolean; alreadyRunning: boolean }>;
       stopBot: (id: string) => Promise<boolean>;
       sendChat: (id: string, message: string) => Promise<boolean>;
