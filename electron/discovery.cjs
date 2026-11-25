@@ -14,8 +14,8 @@ function classifyBlock(name) {
 function normalizeServer(server) {
   const value = String(server || '').trim();
   const separator = value.lastIndexOf(':');
-  if (separator <= 0) return value.toLowerCase().replace(/\\.$/, '');
-  const host = value.slice(0, separator).toLowerCase().replace(/\\.$/, '');
+  if (separator <= 0) return value.toLowerCase().replace(/\.$/, '');
+  const host = value.slice(0, separator).toLowerCase().replace(/\.$/, '');
   return host + value.slice(separator);
 }
 
