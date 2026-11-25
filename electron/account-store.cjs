@@ -16,11 +16,12 @@ function createAccountStore(filePath) {
     try {
       return await readFile(filePath);
     } catch (error) {
-      if (error && error.code === 'ENOENT') return [];
+      const primaryMissing = Boolean(error && error.code === 'ENOENT');
       try {
         return await readFile(backupPath);
       } catch (backupError) {
         if (backupError && backupError.code === 'ENOENT') {
+          if (primaryMissing) return [];
           throw new Error('Account data is corrupted and no backup is available: ' + (error.message || String(error)));
         }
         throw new Error('Account data and its backup are unreadable: ' + (backupError.message || String(backupError)));
