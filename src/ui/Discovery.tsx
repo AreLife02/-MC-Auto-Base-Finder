@@ -10,6 +10,8 @@ export default function Discovery({ accounts }: Props) {
   const [status, setStatus] = useState<'scanning' | 'stopped' | 'error'>('stopped');
   const [detail, setDetail] = useState('Connect a bot before starting discovery.');
   const [busy, setBusy] = useState(false);
+  const [rtpStatus, setRtpStatus] = useState<'idle' | 'waiting' | 'success' | 'error'>('idle');
+  const [rtpDetail, setRtpDetail] = useState('Configure a server command in Settings to use RTP.');
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [regions, setRegions] = useState<DiscoveryRegion[]>([]);
@@ -94,6 +96,10 @@ export default function Discovery({ accounts }: Props) {
       if (typeof event.visitedCells === 'number') setVisitedCells(event.visitedCells);
       if (event.dimension) setBotDimension(event.dimension);
     }
+    if (event.type === 'rtp-status' && event.rtpStatus) {
+      setRtpStatus(event.rtpStatus);
+      setRtpDetail(event.detail || '');
+    }
     if (event.type === 'discovery-status' && event.discoveryStatus) {
       setStatus(event.discoveryStatus);
       setDetail(event.detail || '');
@@ -124,6 +130,24 @@ export default function Discovery({ accounts }: Props) {
     } catch (error) {
       setStatus('error');
       setDetail(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startRtpDiscovery() {
+    if (!selectedId || !selected || selected.status !== 'online' || !selected.rtpCommand) return;
+    if (!window.confirm('Send the configured RTP command once, wait for a confirmed teleport and loaded area, then start discovery? Use only where this server permits bots, commands, and discovery.')) return;
+    setBusy(true);
+    setRtpStatus('waiting');
+    setRtpDetail('Waiting for the server to confirm the teleport.');
+    try {
+      await window.mcFinder.startRtpDiscovery(selectedId);
+      setRtpStatus('success');
+      setRtpDetail('Teleport confirmed. Discovery is running at the new location.');
+    } catch (error) {
+      setRtpStatus('error');
+      setRtpDetail(error instanceof Error ? error.message : String(error));
     } finally {
       setBusy(false);
     }
@@ -177,6 +201,8 @@ export default function Discovery({ accounts }: Props) {
       <div className="discovery-state"><span className={'state-dot ' + status} /><div><strong>{status === 'scanning' ? 'Scanning loaded area' : status === 'error' ? 'Discovery error' : 'Discovery stopped'}</strong><small>{detail}</small></div></div>
       {status === 'scanning' ? <button className="secondary-button" disabled={busy} onClick={stop}>{busy ? 'Please wait…' : 'Stop discovery'}</button> :
         <button className="primary-button" disabled={!selected || selected.status !== 'online' || busy} onClick={start}>{busy ? 'Starting…' : 'Start discovery'}</button>}
+      <button className="secondary-button" disabled={!selected || selected.status !== 'online' || !selected.rtpCommand || busy || rtpStatus === 'waiting'} onClick={startRtpDiscovery}>{rtpStatus === 'waiting' ? 'Waiting for RTP…' : 'RTP + scan'}</button>
+      <div className={'notice ' + (rtpStatus === 'error' ? 'error-banner' : '')}><strong>RTP:</strong> {rtpDetail}</div>
     </div>
     <div className="panel exploration-panel">
       <div className="panel-head"><div><h3>Automatic exploration</h3><p>Automatic target scanning plus bounded walking, collision checks, and stuck recovery</p></div><span className={'target-type ' + (explorationStatus === 'moving' ? 'spawner' : 'container')}>{explorationStatus}</span></div>
