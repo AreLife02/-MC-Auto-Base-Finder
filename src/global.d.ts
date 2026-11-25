@@ -12,7 +12,7 @@ declare global {
   }
   interface BotEvent {
     accountId: string;
-    type: 'status' | 'chat' | 'auth-code' | 'discovery-targets' | 'discovery-status';
+    type: 'status' | 'chat' | 'auth-code' | 'discovery-targets' | 'discovery-status' | 'exploration-status' | 'exploration-position';
     status?: AccountProfile['status'];
     detail?: string;
     message?: string;
@@ -23,6 +23,12 @@ declare global {
     targets?: DiscoveryTarget[];
     total?: number;
     discoveryStatus?: 'scanning' | 'stopped' | 'error';
+    explorationStatus?: 'moving' | 'recovering' | 'stopped';
+    position?: { x: number; y: number; z: number };
+    goal?: { x: number; y: number; z: number };
+    visitedCells?: number;
+    origin?: { x: number; y: number; z: number };
+    maxDistance?: number;
     at: string;
   }
   interface DiscoveryRegion {
@@ -67,6 +73,8 @@ declare global {
       getChatHistory: (id: string) => Promise<ChatEntry[]>;
       getTargets: () => Promise<DiscoveryTarget[]>;
       getRegions: () => Promise<DiscoveryRegion[]>;
+      startExploration: (id: string, options?: { radius?: number; maxDistance?: number }) => Promise<{ started: boolean; alreadyRunning: boolean }>;
+      stopExploration: (id: string) => Promise<boolean>;
       searchTargets: (filters?: { query?: string; type?: string; server?: string; dimension?: string; offset?: number; limit?: number }) => Promise<{ total: number; targets: DiscoveryTarget[] }>;
       startDiscovery: (id: string) => Promise<{ started: boolean; alreadyRunning: boolean }>;
       stopDiscovery: (id: string) => Promise<boolean>;
