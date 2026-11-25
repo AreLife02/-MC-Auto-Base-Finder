@@ -3,6 +3,7 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
 const mineflayer = require('mineflayer');
+const { targetKey, scanLoadedTargets } = require('./discovery.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -11,6 +12,9 @@ const accountStatuses = new Map();
 const chatHistory = new Map();
 const reconnectAttempts = new Map();
 const reconnectTimers = new Map();
+const discoveryTimers = new Map();
+const discoveryBusy = new Set();
+const MAX_STORED_TARGETS = 10000;
 const MAX_CHAT_MESSAGES = 200;
 const MAX_RECONNECT_ATTEMPTS = 5;
 const RECONNECT_BASE_DELAY_MS = 2000;
@@ -18,6 +22,92 @@ const RECONNECT_MAX_DELAY_MS = 30000;
 
 function accountFile() {
   return path.join(app.getPath('userData'), 'accounts.json');
+}
+
+function targetFile() {
+  return path.join(app.getPath('userData'), 'discovered-targets.json');
+}
+
+async function readTargets() {
+  try {
+    const raw = await fs.readFile(targetFile(), 'utf8');
+    const value = JSON.parse(raw);
+    return Array.isArray(value) ? value : [];
+  } catch (error) {
+    if (error && error.code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+async function writeTargets(targets) {
+  const file = targetFile();
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const temp = file + '.tmp';
+  await fs.writeFile(temp, JSON.stringify(targets.slice(-MAX_STORED_TARGETS), null, 2), { encoding: 'utf8', mode: 0o600 });
+  await fs.rename(temp, file);
+}
+
+async function scanAccountTargets(accountId) {
+  if (discoveryBusy.has(accountId)) return;
+  const session = sessions.get(accountId);
+  if (!session || session.status !== 'online') {
+    stopDiscovery(accountId, 'Bot is no longer online');
+    return;
+  }
+  discoveryBusy.add(accountId);
+  try {
+    const accounts = await readAccounts();
+    const account = accounts.find(item => item.id === accountId);
+    if (!account) throw new Error('Saved server profile was not found.');
+    const found = scanLoadedTargets(session.bot, account, { maxDistance: 48, count: 120 });
+    if (!found.length) {
+      emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: 'No supported targets in the currently loaded area' });
+      return;
+    }
+
+    const stored = await readTargets();
+    const byKey = new Map(stored.map(target => [targetKey(target), target]));
+    const newlyFound = [];
+    for (const item of found) {
+      const key = targetKey(item);
+      const existing = byKey.get(key);
+      if (existing) {
+        existing.lastSeen = item.lastSeen;
+        existing.accountId = accountId;
+      } else {
+        byKey.set(key, item);
+        newlyFound.push(item);
+      }
+    }
+    const updated = Array.from(byKey.values()).slice(-MAX_STORED_TARGETS);
+    await writeTargets(updated);
+    emitBotEvent(accountId, 'discovery-targets', { targets: newlyFound, total: updated.length });
+    emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: newlyFound.length ? `Found ${newlyFound.length} new target(s)` : 'Area checked; no new targets' });
+  } catch (error) {
+    emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'error', detail: error.message || String(error) });
+  } finally {
+    discoveryBusy.delete(accountId);
+  }
+}
+
+function stopDiscovery(accountId, detail = 'Discovery stopped') {
+  const timer = discoveryTimers.get(accountId);
+  if (timer) clearInterval(timer);
+  discoveryTimers.delete(accountId);
+  discoveryBusy.delete(accountId);
+  emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'stopped', detail });
+}
+
+async function startDiscovery(accountId) {
+  if (discoveryTimers.has(accountId)) return { started: true, alreadyRunning: true };
+  const session = sessions.get(accountId);
+  if (!session || session.status !== 'online') throw new Error('Connect this bot and wait until it is online before starting discovery.');
+  const timer = setInterval(() => scanAccountTargets(accountId), 8000);
+  if (typeof timer.unref === 'function') timer.unref();
+  discoveryTimers.set(accountId, timer);
+  emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: 'Inspecting only blocks in the client-loaded area (48-block radius)' });
+  await scanAccountTargets(accountId);
+  return { started: true, alreadyRunning: false };
 }
 
 function authCacheDir(accountId) {
@@ -146,6 +236,7 @@ async function startBot(accountId) {
     setAccountStatus(accountId, 'error', error.message || String(error));
   });
   bot.on('end', () => {
+    stopDiscovery(accountId, 'Bot disconnected; discovery paused');
     if (sessions.get(accountId) !== session) return;
     sessions.delete(accountId);
     if (session.stopRequested) {
@@ -163,6 +254,7 @@ async function startBot(accountId) {
 }
 
 async function stopBot(accountId) {
+  stopDiscovery(accountId, 'Stopped by user');
   clearReconnect(accountId, true);
   const session = sessions.get(accountId);
   if (!session) {
@@ -210,6 +302,9 @@ function registerIpc() {
     await fs.rm(authCacheDir(id), { recursive: true, force: true });
     return true;
   });
+  ipcMain.handle('targets:list', async () => readTargets());
+  ipcMain.handle('discovery:start', (_event, id) => startDiscovery(id));
+  ipcMain.handle('discovery:stop', (_event, id) => { stopDiscovery(id, 'Stopped by user'); return true; });
   ipcMain.handle('bot:start', (_event, id) => startBot(id));
   ipcMain.handle('bot:stop', (_event, id) => stopBot(id));
   ipcMain.handle('bot:send', (_event, id, rawMessage) => {
@@ -268,6 +363,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', event => {
   for (const accountId of reconnectTimers.keys()) clearReconnect(accountId, true);
+  for (const accountId of discoveryTimers.keys()) stopDiscovery(accountId, 'Application closing');
   if (sessions.size === 0) return;
   event.preventDefault();
   for (const [accountId, session] of sessions) {
