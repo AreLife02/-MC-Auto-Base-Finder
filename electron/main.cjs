@@ -36,6 +36,7 @@ function registerIpc() {
     const host = String(input?.host || '').trim();
     const port = Number(input?.port ?? 25565);
     const version = String(input?.version || '1.21.11').trim();
+    if (!version || version.length > 24) throw new Error('Enter a valid Minecraft version.');
     if (!name || name.length > 40) throw new Error('Account label must be 1–40 characters.');
     if (!host || host.length > 253 || /[\s/]/.test(host)) throw new Error('Enter a valid server host name or IP.');
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Port must be between 1 and 65535.');
