@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, clipboard, safeStorage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
@@ -15,6 +15,7 @@ const { createSessionLifecycle } = require('./session-lifecycle.cjs');
 const { createRtpManager, validateRtpCommand } = require('./rtp-manager.cjs');
 const { waitForLoadedArea } = require('./world-readiness.cjs');
 const { createEventStore } = require('./event-store.cjs');
+const { validateDiscordWebhookUrl, sendDiscordWebhook } = require('./discord-webhook.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -416,9 +417,21 @@ async function writeAccounts(accounts) {
   return accountStore.write(accounts);
 }
 
+async function sendDiscordNotification(event) {
+  if (!event.accountId || !safeStorage.isEncryptionAvailable()) return;
+  try {
+    const accounts = await readAccounts();
+    const account = accounts.find(item => item.id === event.accountId);
+    if (!account || !account.discordWebhookEncrypted) return;
+    const webhook = safeStorage.decryptString(Buffer.from(account.discordWebhookEncrypted, 'base64'));
+    await sendDiscordWebhook(webhook, event);
+  } catch {}
+}
+
 function recordEvent(event) {
   eventStore.append(event).then(saved => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('app:event', saved);
+    sendDiscordNotification(saved).catch(() => {});
   }).catch(() => {});
 }
 
@@ -581,7 +594,10 @@ async function stopBot(accountId) {
 function registerIpc() {
   ipcMain.handle('accounts:list', async () => {
     const accounts = await readAccounts();
-    return accounts.map(account => ({ ...account, status: accountStatuses.get(account.id) || 'offline' }));
+    return accounts.map(account => {
+      const { discordWebhookEncrypted, ...safeAccount } = account;
+      return { ...safeAccount, discordWebhookConfigured: Boolean(discordWebhookEncrypted), status: accountStatuses.get(account.id) || 'offline' };
+    });
   });
   ipcMain.handle('accounts:add', async (_event, input) => {
     const name = String(input?.name || '').trim();
@@ -611,6 +627,27 @@ function registerIpc() {
       return next;
     });
     return updated.find(account => account.id === accountId);
+  });
+  ipcMain.handle('accounts:set-discord-webhook', async (_event, id, rawWebhook) => {
+    const accountId = String(id || '');
+    const value = String(rawWebhook || '').trim();
+    let encrypted = '';
+    if (value) {
+      const webhook = validateDiscordWebhookUrl(value);
+      if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows secure storage is unavailable; the webhook was not saved.');
+      encrypted = safeStorage.encryptString(webhook).toString('base64');
+    }
+    const updated = await accountStore.update(accounts => {
+      let found = false;
+      const next = accounts.map(account => {
+        if (account.id !== accountId) return account;
+        found = true;
+        return { ...account, discordWebhookEncrypted: encrypted };
+      });
+      if (!found) throw new Error('Saved server profile was not found.');
+      return next;
+    });
+    return { accountId, configured: Boolean(updated.find(account => account.id === accountId)?.discordWebhookEncrypted) };
   });
   ipcMain.handle('accounts:remove', async (_event, id) => {
     await stopBot(id);
