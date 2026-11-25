@@ -7,6 +7,7 @@ import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 const { createAccountStore, normalizeAccounts } = require('./account-store.cjs');
 let directories = [];
+const profile = (id, name) => ({ id, name, host: 'play.example.net', port: 25565, version: '1.21.11' });
 
 afterEach(async () => {
   await Promise.all(directories.map(directory => rm(directory, { recursive: true, force: true })));
@@ -21,16 +22,16 @@ async function temporaryStore() {
 
 describe('serialized account persistence', () => {
   it('filters malformed profile records while retaining valid profiles', () => {
-    expect(normalizeAccounts([{ id: 'valid', name: 'Valid' }, null, {}, { id: 42 }])).toEqual([{ id: 'valid', name: 'Valid' }]);
+    expect(normalizeAccounts([profile('valid', 'Valid'), null, {}, { id: 42 }])).toEqual([profile('valid', 'Valid')]);
     expect(() => normalizeAccounts([{ invalid: true }])).toThrow('no valid account profiles');
   });
   it('keeps concurrent account additions instead of overwriting each other', async () => {
     const { file } = await temporaryStore();
     const store = createAccountStore(file);
     await Promise.all([
-      store.update(accounts => [...accounts, { id: 'a', name: 'Alpha' }]),
-      store.update(accounts => [...accounts, { id: 'b', name: 'Beta' }]),
-      store.update(accounts => [...accounts, { id: 'c', name: 'Gamma' }])
+      store.update(accounts => [...accounts, profile('a', 'Alpha')]),
+      store.update(accounts => [...accounts, profile('b', 'Beta')]),
+      store.update(accounts => [...accounts, profile('c', 'Gamma')])
     ]);
     expect((await store.read()).map(account => account.id).sort()).toEqual(['a', 'b', 'c']);
   });
@@ -38,8 +39,8 @@ describe('serialized account persistence', () => {
   it('writes a recoverable backup before replacing existing account data', async () => {
     const { file } = await temporaryStore();
     const store = createAccountStore(file);
-    await store.write([{ id: 'a', name: 'Alpha' }]);
-    await store.write([{ id: 'a', name: 'Alpha updated' }]);
+    await store.write([profile('a', 'Alpha')]);
+    await store.write([profile('a', 'Alpha updated')]);
     const backup = JSON.parse(await readFile(file + '.bak', 'utf8'));
     expect(backup[0].name).toBe('Alpha');
     expect((await store.read())[0].name).toBe('Alpha updated');
@@ -48,11 +49,11 @@ describe('serialized account persistence', () => {
   it('recovers from a malformed primary file using the last valid backup', async () => {
     const { file } = await temporaryStore();
     const store = createAccountStore(file);
-    await store.write([{ id: 'a', name: 'Alpha' }]);
-    await store.write([{ id: 'a', name: 'Alpha updated' }]);
+    await store.write([profile('a', 'Alpha')]);
+    await store.write([profile('a', 'Alpha updated')]);
     await writeFile(file, '{broken json', 'utf8');
     expect((await store.read())[0].name).toBe('Alpha');
-    await store.update(accounts => [...accounts, { id: 'b', name: 'Beta' }]);
+    await store.update(accounts => [...accounts, profile('b', 'Beta')]);
     const backup = JSON.parse(await readFile(file + '.bak', 'utf8'));
     expect(backup[0].name).toBe('Alpha');
     expect((await store.read()).map(account => account.id).sort()).toEqual(['a', 'b']);
@@ -61,8 +62,8 @@ describe('serialized account persistence', () => {
   it('recovers the backup when the primary account file is missing', async () => {
     const { file } = await temporaryStore();
     const store = createAccountStore(file);
-    await store.write([{ id: 'a', name: 'Alpha' }]);
-    await store.write([{ id: 'a', name: 'Alpha updated' }]);
+    await store.write([profile('a', 'Alpha')]);
+    await store.write([profile('a', 'Alpha updated')]);
     await rm(file);
     expect((await store.read())[0].name).toBe('Alpha');
   });
@@ -70,12 +71,12 @@ describe('serialized account persistence', () => {
   it('recovers a nonempty primary array with no valid profiles without overwriting its backup', async () => {
     const { file } = await temporaryStore();
     const store = createAccountStore(file);
-    await store.write([{ id: 'a', name: 'Alpha' }]);
-    await store.write([{ id: 'a', name: 'Alpha updated' }]);
+    await store.write([profile('a', 'Alpha')]);
+    await store.write([profile('a', 'Alpha updated')]);
     await writeFile(file, JSON.stringify([{ invalid: true }, { id: 42 }]), 'utf8');
 
     expect((await store.read()).map(account => account.name)).toEqual(['Alpha']);
-    await store.update(accounts => [...accounts, { id: 'b', name: 'Beta' }]);
+    await store.update(accounts => [...accounts, profile('b', 'Beta')]);
     expect((await store.read()).map(account => account.id).sort()).toEqual(['a', 'b']);
     expect(JSON.parse(await readFile(file + '.bak', 'utf8'))[0].name).toBe('Alpha');
   });
@@ -93,7 +94,7 @@ describe('serialized account persistence', () => {
     const gate = new Promise(resolve => { release = resolve; });
     const update = store.update(async accounts => {
       await gate;
-      return [...accounts, { id: 'pending', name: 'Pending profile' }];
+      return [...accounts, profile('pending', 'Pending profile')];
     });
     let flushed = false;
     const flush = store.flush().then(() => { flushed = true; });
