@@ -172,6 +172,10 @@ async function startExploration(accountId, options = {}) {
       return;
     }
     const current = bot.entity.position;
+    if ((bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown') !== dimensionKey) {
+      stopExploration(accountId, 'Dimension changed; exploration stopped safely');
+      return;
+    }
     if (Math.hypot(current.x - origin.x, current.z - origin.z) >= task.maxDistance) {
       stopExploration(accountId, 'Exploration boundary reached; stopped safely');
       return;
@@ -241,7 +245,8 @@ async function startExploration(accountId, options = {}) {
     emitBotEvent(accountId, 'exploration-position', {
       position: { x: current.x, y: current.y, z: current.z },
       goal: task.goal,
-      visitedCells: task.visited.size
+      visitedCells: task.visited.size,
+      dimension: dimensionKey
     });
   }
 
