@@ -21,6 +21,7 @@ const { waitForLoadedArea } = require('./world-readiness.cjs');
 const { createEventStore } = require('./event-store.cjs');
 const { validateDiscordWebhookUrl, sendDiscordWebhook } = require('./discord-webhook.cjs');
 const { toPublicAccount, resolveAuthCacheDirectory } = require('./account-profile.cjs');
+const { isTrustedIpcSender } = require('./ipc-security.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -800,12 +801,22 @@ async function stopBot(accountId) {
   return true;
 }
 
+function handleIpc(channel, listener) {
+  ipcMain.handle(channel, (event, ...args) => {
+    const packagedRendererUrl = pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).href;
+    if (!isTrustedIpcSender(event, mainWindow && mainWindow.webContents, packagedRendererUrl, isDev)) {
+      throw new Error('Unauthorized IPC request.');
+    }
+    return listener(event, ...args);
+  });
+}
+
 function registerIpc() {
-  ipcMain.handle('accounts:list', async () => {
+  handleIpc('accounts:list', async () => {
     const accounts = await readAccounts();
     return accounts.map(account => toPublicAccount(account, accountStatuses.get(account.id) || 'offline'));
   });
-  ipcMain.handle('accounts:add', async (_event, input) => {
+  handleIpc('accounts:add', async (_event, input) => {
     const name = String(input?.name || '').trim();
     const host = String(input?.host || '').trim();
     const port = Number(input?.port ?? 25565);
@@ -818,7 +829,7 @@ function registerIpc() {
     await accountStore.update(accounts => [...accounts, account]);
     return account;
   });
-  ipcMain.handle('accounts:set-rtp-command', async (_event, id, rawCommand) => {
+  handleIpc('accounts:set-rtp-command', async (_event, id, rawCommand) => {
     const accountId = String(id || '');
     const command = String(rawCommand || '').trim();
     if (command) validateRtpCommand(command);
@@ -836,7 +847,7 @@ function registerIpc() {
     if (rtpTasks.has(accountId)) cancelRtpDiscovery(accountId);
     return toPublicAccount(saved, accountStatuses.get(accountId) || 'offline');
   });
-  ipcMain.handle('accounts:set-discord-webhook', async (_event, id, rawWebhook) => {
+  handleIpc('accounts:set-discord-webhook', async (_event, id, rawWebhook) => {
     const accountId = String(id || '');
     const value = String(rawWebhook || '').trim();
     let encrypted = '';
@@ -857,7 +868,7 @@ function registerIpc() {
     });
     return { accountId, configured: Boolean(updated.find(account => account.id === accountId)?.discordWebhookEncrypted) };
   });
-  ipcMain.handle('accounts:remove', async (_event, id) => {
+  handleIpc('accounts:remove', async (_event, id) => {
     const accountId = String(id || '');
     const existing = await readAccounts();
     if (!existing.some(account => account.id === accountId)) throw new Error('Saved server profile was not found.');
@@ -868,24 +879,24 @@ function registerIpc() {
     await fs.rm(authCacheDir(accountId), { recursive: true, force: true });
     return true;
   });
-  ipcMain.handle('targets:list', async () => readTargets());
-  ipcMain.handle('targets:search', async (_event, filters) => targetStore.search(filters));
-  ipcMain.handle('regions:list', async () => analyzeRegions(await readTargets()));
-  ipcMain.handle('events:list', (_event, filters) => eventStore.list(filters));
-  ipcMain.handle('exploration:start', (_event, id, options) => startExploration(id, options));
-  ipcMain.handle('exploration:state', (_event, id) => getExplorationSnapshot(id));
-  ipcMain.handle('exploration:stop', (_event, id) => { stopExploration(id, 'Stopped by user'); return true; });
-  ipcMain.handle('rtp:start-discovery', (_event, id) => startRtpDiscovery(id));
-  ipcMain.handle('rtp:cancel', (_event, id) => cancelRtpDiscovery(id));
-  ipcMain.handle('rtp:state', (_event, id) => {
+  handleIpc('targets:list', async () => readTargets());
+  handleIpc('targets:search', async (_event, filters) => targetStore.search(filters));
+  handleIpc('regions:list', async () => analyzeRegions(await readTargets()));
+  handleIpc('events:list', (_event, filters) => eventStore.list(filters));
+  handleIpc('exploration:start', (_event, id, options) => startExploration(id, options));
+  handleIpc('exploration:state', (_event, id) => getExplorationSnapshot(id));
+  handleIpc('exploration:stop', (_event, id) => { stopExploration(id, 'Stopped by user'); return true; });
+  handleIpc('rtp:start-discovery', (_event, id) => startRtpDiscovery(id));
+  handleIpc('rtp:cancel', (_event, id) => cancelRtpDiscovery(id));
+  handleIpc('rtp:state', (_event, id) => {
     const task = rtpTasks.get(String(id || ''));
     return task ? { active: true, status: task.loop ? 'running' : 'waiting' } : { active: false, status: 'idle' };
   });
-  ipcMain.handle('discovery:start', (_event, id) => startDiscovery(id));
-  ipcMain.handle('discovery:stop', (_event, id) => { cancelRtpDiscovery(id); stopDiscovery(id, 'Stopped by user'); return true; });
-  ipcMain.handle('bot:start', (_event, id) => startBot(id));
-  ipcMain.handle('bot:stop', (_event, id) => stopBot(id));
-  ipcMain.handle('bot:send', (_event, id, rawMessage) => {
+  handleIpc('discovery:start', (_event, id) => startDiscovery(id));
+  handleIpc('discovery:stop', (_event, id) => { cancelRtpDiscovery(id); stopDiscovery(id, 'Stopped by user'); return true; });
+  handleIpc('bot:start', (_event, id) => startBot(id));
+  handleIpc('bot:stop', (_event, id) => stopBot(id));
+  handleIpc('bot:send', (_event, id, rawMessage) => {
     const message = String(rawMessage || '').trim();
     if (!message || message.length > 256 || /[\r\n]/.test(message)) throw new Error('Chat message must be 1–256 characters on one line.');
     const session = sessions.get(id);
@@ -894,14 +905,14 @@ function registerIpc() {
     pushChat(id, 'outgoing', message);
     return true;
   });
-  ipcMain.handle('bot:history', (_event, id) => chatHistory.get(id) || []);
-  ipcMain.handle('auth:open-microsoft', () => shell.openExternal('https://www.microsoft.com/link'));
-  ipcMain.handle('clipboard:write', (_event, value) => {
+  handleIpc('bot:history', (_event, id) => chatHistory.get(id) || []);
+  handleIpc('auth:open-microsoft', () => shell.openExternal('https://www.microsoft.com/link'));
+  handleIpc('clipboard:write', (_event, value) => {
     const text = String(value || '').slice(0, 64);
     clipboard.writeText(text);
     return true;
   });
-  ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged }));
+  handleIpc('app:info', () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged }));
 }
 
 function createWindow() {
