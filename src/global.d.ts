@@ -27,6 +27,7 @@ declare global {
     position?: { x: number; y: number; z: number };
     goal?: { x: number; y: number; z: number };
     visitedCells?: number;
+    dimension?: string;
     origin?: { x: number; y: number; z: number };
     maxDistance?: number;
     at: string;
