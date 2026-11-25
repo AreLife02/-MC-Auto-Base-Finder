@@ -27,6 +27,7 @@ const discoveryTimers = new Map();
 const discoveryGeneration = new Map();
 const discoveryBusy = new Set();
 const explorationTasks = new Map();
+const rtpTasks = new Map();
 const MAX_STORED_TARGETS = 10000;
 const MAX_CHAT_MESSAGES = 200;
 const MAX_RECONNECT_ATTEMPTS = 5;
@@ -168,9 +169,10 @@ function readLoadedBlock(bot, x, y, z) {
   }
 }
 
-async function waitForLoadedArea(bot, timeoutMs = 12000) {
+async function waitForLoadedArea(bot, timeoutMs = 12000, isCancelled = () => false) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
+    if (isCancelled()) throw new Error('RTP request cancelled.');
     if (!bot.entity || !bot.entity.position || typeof bot.blockAt !== 'function') throw new Error('Bot disconnected before the new area loaded.');
     const position = bot.entity.position;
     const vector = bot.entity.position.constructor;
@@ -183,6 +185,10 @@ async function waitForLoadedArea(bot, timeoutMs = 12000) {
 }
 
 async function startRtpDiscovery(accountId) {
+  if (rtpTasks.has(accountId)) throw new Error('An RTP discovery request is already running for this bot.');
+  const task = { cancelled: false };
+  rtpTasks.set(accountId, task);
+  try {
   const session = sessions.get(accountId);
   if (!session || session.status !== 'online' || !session.bot.entity) throw new Error('Connect this bot and wait until it is online before requesting RTP.');
   const accounts = await readAccounts();
@@ -192,7 +198,9 @@ async function startRtpDiscovery(accountId) {
   emitBotEvent(accountId, 'rtp-status', { rtpStatus: 'waiting', detail: 'Sending the configured server command and waiting for teleport confirmation.' });
   try {
     const result = await rtpManager.start(accountId, session.bot, command);
-    await waitForLoadedArea(session.bot);
+    if (task.cancelled) throw new Error('RTP request cancelled.');
+    await waitForLoadedArea(session.bot, 12000, () => task.cancelled);
+    if (task.cancelled) throw new Error('RTP request cancelled.');
     if (sessions.get(accountId) !== session || session.status !== 'online') throw new Error('Bot disconnected after teleport.');
     await startDiscovery(accountId);
     emitBotEvent(accountId, 'rtp-status', {
@@ -201,9 +209,20 @@ async function startRtpDiscovery(accountId) {
     });
     return { started: true, position: result.position, dimension: result.dimension };
   } catch (error) {
-    emitBotEvent(accountId, 'rtp-status', { rtpStatus: 'error', detail: error.message || String(error) });
+    emitBotEvent(accountId, 'rtp-status', { rtpStatus: String(error.message || error).toLowerCase().includes('cancelled') ? 'idle' : 'error', detail: error.message || String(error) });
     throw error;
   }
+  } finally {
+    if (rtpTasks.get(accountId) === task) rtpTasks.delete(accountId);
+  }
+}
+
+function cancelRtpDiscovery(accountId) {
+  const task = rtpTasks.get(accountId);
+  if (!task) return false;
+  task.cancelled = true;
+  rtpManager.cancelAccount(accountId);
+  return true;
 }
 
 async function startExploration(accountId, options = {}) {
@@ -513,7 +532,7 @@ async function startBot(accountId) {
     setAccountStatus(accountId, 'error', error.message || String(error));
   });
   bot.on('end', () => {
-    rtpManager.cancelAccount(accountId);
+    cancelRtpDiscovery(accountId);
     stopDiscovery(accountId, 'Bot disconnected; discovery paused');
     stopExploration(accountId, 'Bot disconnected; exploration paused');
     if (sessions.get(accountId) !== session) return;
@@ -533,7 +552,7 @@ async function startBot(accountId) {
 }
 
 async function stopBot(accountId) {
-  rtpManager.cancelAccount(accountId);
+  cancelRtpDiscovery(accountId);
   stopExploration(accountId, 'Stopped by user');
   stopDiscovery(accountId, 'Stopped by user');
   clearReconnect(accountId, true);
@@ -603,7 +622,7 @@ function registerIpc() {
   ipcMain.handle('exploration:state', (_event, id) => getExplorationSnapshot(id));
   ipcMain.handle('exploration:stop', (_event, id) => { stopExploration(id, 'Stopped by user'); return true; });
   ipcMain.handle('rtp:start-discovery', (_event, id) => startRtpDiscovery(id));
-  ipcMain.handle('rtp:cancel', (_event, id) => rtpManager.cancelAccount(id));
+  ipcMain.handle('rtp:cancel', (_event, id) => cancelRtpDiscovery(id));
   ipcMain.handle('discovery:start', (_event, id) => startDiscovery(id));
   ipcMain.handle('discovery:stop', (_event, id) => { stopDiscovery(id, 'Stopped by user'); return true; });
   ipcMain.handle('bot:start', (_event, id) => startBot(id));
@@ -664,6 +683,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', event => {
   if (!sessionLifecycle.beginShutdown()) return;
+  for (const accountId of rtpTasks.keys()) cancelRtpDiscovery(accountId);
   rtpManager.cancelAll();
   for (const accountId of reconnectTimers.keys()) clearReconnect(accountId, true);
   for (const accountId of discoveryTimers.keys()) stopDiscovery(accountId, 'Application closing');
