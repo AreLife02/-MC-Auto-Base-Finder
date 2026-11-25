@@ -215,16 +215,30 @@ function EventLog({ page }: { page: 'Notifications' | 'History' }) {
 }
 
 function Dashboard({ accounts, onlineCount, onAdd }: { accounts: AccountProfile[]; onlineCount: number; onAdd: () => void }) {
+  const [targetCount, setTargetCount] = useState(0);
+  const [regionCount, setRegionCount] = useState(0);
+  const [recentEvents, setRecentEvents] = useState<AppEvent[]>([]);
+  useEffect(() => {
+    let active = true;
+    Promise.all([window.mcFinder.getTargets(), window.mcFinder.getRegions(), window.mcFinder.getEvents({ limit: 5 })]).then(([targets, regions, events]) => {
+      if (!active) return;
+      setTargetCount(targets.length);
+      setRegionCount(regions.length);
+      setRecentEvents(events);
+    }).catch(() => undefined);
+    const unsubscribe = window.mcFinder.onAppEvent(event => setRecentEvents(current => [event, ...current.filter(item => item.id !== event.id)].slice(0, 5)));
+    return () => { active = false; unsubscribe(); };
+  }, []);
   return <section>
     <div className="welcome-row"><div><div className="eyebrow">OVERVIEW / {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase()}</div><h1>Command center</h1><p>Your Minecraft discovery workspace at a glance.</p></div><button className="primary-button" onClick={onAdd}>＋ Add account</button></div>
     <div className="hero-panel"><div className="hero-copy"><div className="live-label"><i /> PROJECT INITIALIZED</div><h2>Find what matters.<br/><span>Know where to look.</span></h2><p>A lightweight local control center for your Minecraft accounts and permitted world discovery.</p><button className="hero-button" onClick={onAdd}>Set up your first account <span>→</span></button></div><div className="hero-art"><div className="radar radar-one" /><div className="radar radar-two" /><div className="radar-core">⌖</div><span className="radar-dot dot-a" /><span className="radar-dot dot-b" /><span className="radar-dot dot-c" /><div className="radar-caption">SCANNING MODULE <b>STANDBY</b></div></div><div className="hero-grid" /></div>
     <div className="stats-grid">
       <Stat label="SAVED ACCOUNTS" value={accounts.length.toString().padStart(2, '0')} detail="Local profiles" icon="◎" />
       <Stat label="ACTIVE BOTS" value={onlineCount.toString().padStart(2, '0')} detail="Connection layer pending" icon="◈" />
-      <Stat label="DISCOVERED TARGETS" value="—" detail="Discovery not enabled" icon="◇" />
-      <Stat label="WORLD COVERAGE" value="—" detail="No scan data yet" icon="▦" />
+      <Stat label="DISCOVERED TARGETS" value={targetCount.toString().padStart(2, '0')} detail="Recorded target coordinates" icon="◇" />
+      <Stat label="POTENTIAL REGIONS" value={regionCount.toString().padStart(2, '0')} detail="Heuristic leads, not confirmed bases" icon="▦" />
     </div>
-    <div className="dashboard-grid"><div className="panel"><div className="panel-head"><div><h3>Workspace activity</h3><p>Latest local project events</p></div><span className="subtle-tag">LIVE FEED</span></div><div className="activity-empty"><div className="activity-line"><span className="activity-dot green" /><div><strong>Desktop workspace initialized</strong><small>Application foundation ready</small></div><time>NOW</time></div><div className="activity-line"><span className="activity-dot blue" /><div><strong>Discovery engine awaiting setup</strong><small>No world data has been scanned</small></div><time>—</time></div></div></div>
+    <div className="dashboard-grid"><div className="panel"><div className="panel-head"><div><h3>Workspace activity</h3><p>Latest local project events</p></div><span className="subtle-tag">LIVE FEED</span></div><div className="activity-empty">{recentEvents.length ? recentEvents.map(event => <div className="activity-line" key={event.id}><span className={'activity-dot ' + (event.level === 'success' ? 'green' : event.level === 'error' ? 'red' : event.level === 'warning' ? 'amber' : 'blue')} /><div><strong>{event.title}</strong><small>{event.detail || event.type}</small></div><time>{new Date(event.at).toLocaleTimeString()}</time></div>) : <div className="empty-state"><p>No recorded activity yet. Bot and discovery events will appear here.</p></div>}</div></div>
       <div className="panel system-panel"><div className="panel-head"><div><h3>System overview</h3><p>Local runtime status</p></div><span className="subtle-tag">DEVICE</span></div><div className="system-row"><span>Desktop shell</span><b className="good">READY</b></div><div className="system-row"><span>Account storage</span><b className="good">READY</b></div><div className="system-row"><span>Minecraft connection</span><b className="pending">PENDING</b></div><div className="system-row"><span>Discovery scanner</span><b className="pending">PENDING</b></div></div></div>
   </section>;
 }
