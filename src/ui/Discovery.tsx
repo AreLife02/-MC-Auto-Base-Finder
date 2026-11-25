@@ -93,7 +93,7 @@ export default function Discovery({ accounts }: Props) {
 
   async function startExploration() {
     if (!selectedId || !selected || selected.status !== 'online') return;
-    if (!window.confirm('The bot will walk up to 128 blocks from its starting point. It only plans routes through already loaded, walkable blocks and stops when no safe route is available. Use only on servers where bot movement and exploration are permitted. Start?')) return;
+    if (!window.confirm('The bot will scan nearby blocks and walk up to 128 blocks from its starting point. It only plans routes through already loaded, walkable blocks and stops when no safe route is available. This also starts automatic target discovery if it is not already running. Use only on servers where bot clients, movement, and block discovery are permitted. Start?')) return;
     setBusy(true);
     try {
       await window.mcFinder.startExploration(selectedId, { radius: 8, maxDistance: 128 });
@@ -137,7 +137,7 @@ export default function Discovery({ accounts }: Props) {
         <button className="primary-button" disabled={!selected || selected.status !== 'online' || busy} onClick={start}>{busy ? 'Starting…' : 'Start discovery'}</button>}
     </div>
     <div className="panel exploration-panel">
-      <div className="panel-head"><div><h3>Automatic exploration</h3><p>Bounded walking with local collision checks and stuck recovery</p></div><span className={'target-type ' + (explorationStatus === 'moving' ? 'spawner' : 'container')}>{explorationStatus}</span></div>
+      <div className="panel-head"><div><h3>Automatic exploration</h3><p>Automatic target scanning plus bounded walking, collision checks, and stuck recovery</p></div><span className={'target-type ' + (explorationStatus === 'moving' ? 'spawner' : 'container')}>{explorationStatus}</span></div>
       <div className="exploration-toolbar">
         <div className="exploration-detail"><strong>{explorationStatus === 'moving' ? 'Bot is exploring' : explorationStatus === 'recovering' ? 'Recovering movement' : 'Exploration stopped'}</strong><small>{explorationDetail}</small></div>
         {explorationStatus === 'stopped' ? <button className="primary-button" disabled={!selected || selected.status !== 'online' || busy} onClick={startExploration}>{busy ? 'Please wait…' : 'Start automatic exploration'}</button> : <button className="secondary-button" disabled={busy} onClick={stopExploration}>{busy ? 'Please wait…' : 'Stop movement'}</button>}
