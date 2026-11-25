@@ -95,6 +95,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Cancelled or superseded discovery generations are checked inside the serialized target-store write queue and immediately before the atomic rename, so stale scan results are discarded rather than persisted.
 - [x] Old bot sessions cannot update the current account state or cancel new session work through delayed lifecycle events.
 - [x] IPC handlers validate the active BrowserWindow main frame and the expected packaged renderer URL or exact local development origin.
+- [x] Renderer navigation and redirects are both restricted to the exact packaged application URL or the exact local Vite development origin; regression tests cover external and spoofed redirect URLs.
 - [x] Profile-scoped IPC actions reject non-v4 or malformed account identifiers before reaching bot, RTP, discovery, or profile operations.
 - [x] Added IPC sender validation tests for wrong windows, subframes, external origins, and spoofed development hostnames.
 - [x] Repeated `before-quit` events are prevented from bypassing graceful shutdown; pending exploration starts are cancelled before shutdown.
