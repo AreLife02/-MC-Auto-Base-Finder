@@ -40,20 +40,22 @@ describe('shared multi-bot exploration coordination', () => {
   it.each([1, 2, 5, 10])('keeps %i concurrent bot work queues disjoint under a shared reservation load', botCount => {
     const coordinator = createExplorationCoordinator({ reservationTtlMs: 60000 });
     const assignments = new Map();
-    for (let bot = 0; bot < botCount; bot += 1) {
-      for (let cell = 0; cell < 100; cell += 1) {
-        const key = 'cell-' + cell;
-        const accountId = 'bot-' + bot;
-        const reserved = coordinator.reserve('server', 'overworld', key, accountId, 1000);
-        if (reserved) assignments.set(key, accountId);
+    for (let cell = 0; cell < 100; cell += 1) {
+      const owner = 'bot-' + (cell % botCount);
+      const key = 'cell-' + cell;
+      expect(coordinator.reserve('server', 'overworld', key, owner, 1000)).toBe(true);
+      assignments.set(key, owner);
+      for (let bot = 0; bot < botCount; bot += 1) {
+        const contender = 'bot-' + bot;
+        if (contender !== owner) expect(coordinator.reserve('server', 'overworld', key, contender, 1001)).toBe(false);
       }
     }
     expect(assignments.size).toBe(100);
     for (let bot = 0; bot < botCount; bot += 1) {
       const accountId = 'bot-' + bot;
-      const reservedByOthers = coordinator.getReserved('server', 'overworld', accountId, 1001);
+      const reservedByOthers = coordinator.getReserved('server', 'overworld', accountId, 1002);
       for (const [cell, owner] of assignments) {
-        if (owner !== accountId) expect(reservedByOthers.has(cell)).toBe(true);
+        expect(reservedByOthers.has(cell)).toBe(owner !== accountId);
       }
     }
   });
