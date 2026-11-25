@@ -133,7 +133,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Add a terminal-session event guard so late login, spawn, death, respawn, chat, and authentication-code events cannot revive a replaced, stopped, kicked, or failed Mineflayer session.
 - [x] Make RTP manager cleanup resilient to listener-removal errors and partial listener-registration failures; release only the task that owns the account slot.
 - [x] Add regression coverage for discovery radius filtering, duplicate-safe region scoring, terminal Mineflayer event guards, RTP cleanup failures, and loop restart after cancellation.
-- [ ] Execute the new and full automated test suites plus typecheck/build on the current HEAD. Latest pre-clustering run `45702179874` on commit `cf41b3c8...` failed with an empty job step list; no test step ran. New spatial-clustering code and regression tests are also awaiting execution.
+- [ ] Execute the new and full automated test suites plus typecheck/build on the current HEAD. Latest run `45703802130` on current head `a772e95b...` failed with an empty verification-job step list; no test step ran and the Windows package job was skipped. This is a runner allocation failure, not a source test result.
 - [ ] Verify current-HEAD Windows NSIS packaging and perform the eventual Minecraft server acceptance test after implementation is complete.
 
 ### Audit notes
