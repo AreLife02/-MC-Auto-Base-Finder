@@ -1,0 +1,88 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { createRtpDiscoveryLoop, DEFAULT_RTP_DISCOVERY_INTERVAL_MS } = require('./rtp-discovery-loop.cjs');
+
+describe('repeated RTP discovery loop', () => {
+  it('performs the first hop immediately and schedules later hops at a bounded interval', async () => {
+    vi.useFakeTimers();
+    try {
+      let hops = 0;
+      const onHop = vi.fn();
+      const loop = createRtpDiscoveryLoop({
+        intervalMs: 5000,
+        performHop: async () => ({ hop: ++hops }),
+        onHop
+      });
+      const run = loop.start();
+      await expect(run.firstHop).resolves.toEqual({ hop: 1 });
+      expect(hops).toBe(1);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(hops).toBe(2);
+      expect(onHop).toHaveBeenNthCalledWith(2, { hop: 2 }, 2);
+      expect(loop.cancel()).toBe(true);
+      await expect(run.done).resolves.toBe(2);
+      expect(loop.isRunning()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels the dwell timer without starting another teleport', async () => {
+    vi.useFakeTimers();
+    try {
+      let hops = 0;
+      const loop = createRtpDiscoveryLoop({ performHop: async () => ++hops });
+      const run = loop.start();
+      await expect(run.firstHop).resolves.toBe(1);
+      expect(loop.cancel()).toBe(true);
+      await expect(run.done).resolves.toBe(1);
+      await vi.advanceTimersByTimeAsync(DEFAULT_RTP_DISCOVERY_INTERVAL_MS * 2);
+      expect(hops).toBe(1);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reports a failed first teleport and rejects the startup result', async () => {
+    const failure = new Error('RTP timed out');
+    const onError = vi.fn();
+    const loop = createRtpDiscoveryLoop({
+      performHop: async () => { throw failure; },
+      onError
+    });
+    const run = loop.start();
+    await expect(run.firstHop).rejects.toBe(failure);
+    await expect(run.done).rejects.toBe(failure);
+    expect(onError).toHaveBeenCalledWith(failure, 0);
+    expect(loop.isRunning()).toBe(false);
+  });
+
+  it('stops after a later teleport fails and reports the hop count', async () => {
+    vi.useFakeTimers();
+    try {
+      let hops = 0;
+      const failure = new Error('second RTP failed');
+      const onError = vi.fn();
+      const loop = createRtpDiscoveryLoop({
+        intervalMs: 5000,
+        performHop: async () => {
+          hops += 1;
+          if (hops === 2) throw failure;
+          return hops;
+        },
+        onError
+      });
+      const run = loop.start();
+      await expect(run.firstHop).resolves.toBe(1);
+      await vi.advanceTimersByTimeAsync(5000);
+      await expect(run.done).rejects.toBe(failure);
+      expect(onError).toHaveBeenCalledWith(failure, 1);
+      expect(loop.isRunning()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
