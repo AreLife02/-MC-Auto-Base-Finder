@@ -6,6 +6,7 @@ const HAZARDS = new Set(['lava', 'fire', 'soul_fire', 'cactus', 'magma_block', '
 const PASSABLE = new Set(['air', 'cave_air', 'void_air', 'short_grass', 'tall_grass', 'fern', 'large_fern', 'snow', 'torch', 'wall_torch', 'redstone_torch', 'dead_bush', 'vine', 'ladder', 'water', 'bubble_column']);
 const MAX_SEARCH_NODES = 2400;
 
+function standY(value) { return Math.ceil(Number(value) - 1e-3); }
 function nodeKey(node) { return node.x + ',' + node.y + ',' + node.z; }
 function heuristic(a, b) { return Math.abs(a.x - b.x) + Math.abs(a.z - b.z) + Math.abs(a.y - b.y) * 1.4; }
 
@@ -26,8 +27,8 @@ function isSafeStand(getBlock, x, y, z) {
 
 function findPath(start, goal, getBlock, options = {}) {
   if (!start || !goal || typeof getBlock !== 'function') return null;
-  const origin = { x: Math.floor(start.x), y: Math.floor(start.y), z: Math.floor(start.z) };
-  const destination = { x: Math.floor(goal.x), y: Math.floor(goal.y), z: Math.floor(goal.z) };
+  const origin = { x: Math.floor(start.x), y: standY(start.y), z: Math.floor(start.z) };
+  const destination = { x: Math.floor(goal.x), y: standY(goal.y), z: Math.floor(goal.z) };
   const maxNodes = Math.max(100, Math.min(Number(options.maxNodes) || MAX_SEARCH_NODES, 10000));
   if (!isSafeStand(getBlock, origin.x, origin.y, origin.z) || !isSafeStand(getBlock, destination.x, destination.y, destination.z)) return null;
   if (nodeKey(origin) === nodeKey(destination)) return [origin];
@@ -87,7 +88,7 @@ function explorationCandidates(position, options = {}) {
     const x = Math.floor(position.x + dx * distance);
     const z = Math.floor(position.z + dz * distance);
     const key = Math.floor(x / 8) + ',' + Math.floor(z / 8);
-    if (!visited.has(key)) candidates.push({ x, y: Math.floor(position.y), z, direction, key });
+    if (!visited.has(key)) candidates.push({ x, y: standY(position.y), z, direction, key });
   }
   return candidates;
 }
@@ -106,4 +107,4 @@ function chooseExplorationRoute(position, getBlock, options = {}) {
   return null;
 }
 
-module.exports = { DIRECTIONS, MAX_SEARCH_NODES, isSafeStand, findPath, explorationCandidates, chooseExplorationRoute };
+module.exports = { DIRECTIONS, MAX_SEARCH_NODES, standY, isSafeStand, findPath, explorationCandidates, chooseExplorationRoute };
