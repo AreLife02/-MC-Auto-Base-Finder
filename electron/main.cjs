@@ -688,11 +688,14 @@ async function startBotInternal(accountId, isCancelled) {
 
   const session = { bot, status: 'connecting', stopRequested: false, kicked: false, dead: false, resumeDiscoveryAfterRespawn: false };
   sessions.set(accountId, session);
+  const isCurrentSession = () => sessions.get(accountId) === session;
   bot.on('login', () => {
+    if (!isCurrentSession()) return;
     session.status = 'connecting';
     setAccountStatus(accountId, 'connecting', 'Minecraft login accepted; waiting for world spawn');
   });
   bot.on('spawn', () => {
+    if (!isCurrentSession()) return;
     clearReconnect(accountId, true);
     session.status = 'online';
     setAccountStatus(accountId, 'online', 'Connected and spawned');
@@ -728,8 +731,12 @@ async function startBotInternal(accountId, isCancelled) {
       if (typeof timer.unref === 'function') timer.unref();
     }
   });
-  bot.on('message', message => pushChat(accountId, 'incoming', message.toString()));
+  bot.on('message', message => {
+    if (!isCurrentSession()) return;
+    pushChat(accountId, 'incoming', message.toString());
+  });
   bot.on('kicked', reason => {
+    if (!isCurrentSession()) return;
     session.kicked = true;
     session.status = 'error';
     cancelRtpDiscovery(accountId);
@@ -738,6 +745,7 @@ async function startBotInternal(accountId, isCancelled) {
     setAccountStatus(accountId, 'error', typeof reason === 'string' ? reason : JSON.stringify(reason));
   });
   bot.on('error', error => {
+    if (!isCurrentSession()) return;
     session.status = 'error';
     cancelRtpDiscovery(accountId);
     stopDiscovery(accountId, 'Bot connection error; discovery stopped');
@@ -745,10 +753,10 @@ async function startBotInternal(accountId, isCancelled) {
     setAccountStatus(accountId, 'error', error.message || String(error));
   });
   bot.on('end', () => {
+    if (!isCurrentSession()) return;
     cancelRtpDiscovery(accountId);
     stopDiscovery(accountId, 'Bot disconnected; discovery paused');
     stopExploration(accountId, 'Bot disconnected; exploration paused');
-    if (sessions.get(accountId) !== session) return;
     sessions.delete(accountId);
     if (session.stopRequested) {
       setAccountStatus(accountId, 'offline', 'Stopped by user');
