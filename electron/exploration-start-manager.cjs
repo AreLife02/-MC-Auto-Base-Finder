@@ -28,11 +28,15 @@ function createExplorationStartManager() {
     return true;
   }
 
+  function cancelAll() {
+    for (const entry of pending.values()) entry.cancelled = true;
+  }
+
   function isStarting(accountId) {
     return pending.has(String(accountId || ''));
   }
 
-  return { start, cancel, isStarting };
+  return { start, cancel, cancelAll, isStarting };
 }
 
 module.exports = { createExplorationStartManager };
