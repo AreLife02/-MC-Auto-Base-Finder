@@ -60,7 +60,7 @@ const explorationCoordinator = createExplorationCoordinator();
 const readTargets = () => targetStore.read();
 const writeTargets = targets => targetStore.write(targets);
 
-async function scanAccountTargets(accountId, generation = discoveryGeneration.get(accountId)) {
+async function scanAccountTargets(accountId, generation = discoveryGeneration.get(accountId), options = {}) {
   if (generation !== discoveryGeneration.get(accountId) || discoveryBusy.has(accountId)) return;
   const session = sessions.get(accountId);
   if (!session || session.status !== 'online') {
@@ -120,6 +120,7 @@ async function scanAccountTargets(accountId, generation = discoveryGeneration.ge
       }
       emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'error', detail });
     }
+    if (options.throwOnError) throw error;
   } finally {
     discoveryBusy.delete(accountId);
   }
@@ -136,7 +137,7 @@ function stopDiscovery(accountId, detail = 'Discovery stopped') {
   emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'stopped', detail });
 }
 
-async function startDiscovery(accountId) {
+async function startDiscovery(accountId, options = {}) {
   sessionLifecycle.assertCanStart();
   if (discoveryTimers.has(accountId)) return { started: true, alreadyRunning: true };
   const session = sessions.get(accountId);
@@ -147,7 +148,7 @@ async function startDiscovery(accountId) {
   if (typeof timer.unref === 'function') timer.unref();
   discoveryTimers.set(accountId, timer);
   emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: 'Inspecting only blocks in the client-loaded area (48-block radius)' });
-  await scanAccountTargets(accountId, generation);
+  await scanAccountTargets(accountId, generation, options);
   return { started: true, alreadyRunning: false };
 }
 
@@ -259,11 +260,11 @@ async function startRtpDiscovery(accountId) {
     }
 
     if (!discoveryTimers.has(accountId)) {
-      await startDiscovery(accountId);
+      await startDiscovery(accountId, { throwOnError: true });
     } else {
       await waitForIdleScan();
       if (task.cancelled) throw new Error('RTP request cancelled.');
-      await scanAccountTargets(accountId);
+      await scanAccountTargets(accountId, undefined, { throwOnError: true });
     }
     if (task.cancelled) throw new Error('RTP request cancelled.');
     return result;
