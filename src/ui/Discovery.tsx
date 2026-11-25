@@ -18,6 +18,7 @@ export default function Discovery({ accounts }: Props) {
   const [botPosition, setBotPosition] = useState<{ x: number; y: number; z: number } | null>(null);
   const [explorationGoal, setExplorationGoal] = useState<{ x: number; y: number; z: number } | null>(null);
   const [visitedCells, setVisitedCells] = useState(0);
+  const [botDimension, setBotDimension] = useState('');
   const [mapZoom, setMapZoom] = useState(1);
 
   useEffect(() => {
@@ -58,6 +59,7 @@ export default function Discovery({ accounts }: Props) {
       setBotPosition(event.position);
       if (event.goal) setExplorationGoal(event.goal);
       if (typeof event.visitedCells === 'number') setVisitedCells(event.visitedCells);
+      if (event.dimension) setBotDimension(event.dimension);
     }
     if (event.type === 'discovery-status' && event.discoveryStatus) {
       setStatus(event.discoveryStatus);
@@ -68,6 +70,7 @@ export default function Discovery({ accounts }: Props) {
   const selected = accounts.find(account => account.id === selectedId);
   const visibleTargets = useMemo(() => targets
     .filter(target => !selected || target.accountId === selected.id)
+    .filter(target => !botDimension || target.dimension === botDimension)
     .filter(target => filter === 'all' || target.type === filter)
     .filter(target => !search || [target.block, target.server, target.dimension, target.type, target.x, target.y, target.z].some(value => String(value).toLocaleLowerCase().includes(search.toLocaleLowerCase())))
     .sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)), [targets, selected, filter, search]);
@@ -118,7 +121,7 @@ export default function Discovery({ accounts }: Props) {
     finally { setBusy(false); }
   }
 
-  const visibleRegions = regions.filter(region => selected && region.server === selected.host + ':' + selected.port);
+  const visibleRegions = regions.filter(region => selected && region.server === selected.host + ':' + selected.port && (!botDimension || region.dimension === botDimension));
   const mapCenter = botPosition || (visibleTargets[0] ? { x: visibleTargets[0].x, z: visibleTargets[0].z } : { x: 0, z: 0 });
   const mapScale = 2.1 * mapZoom;
 
