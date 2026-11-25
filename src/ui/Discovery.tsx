@@ -19,6 +19,7 @@ export default function Discovery({ accounts }: Props) {
   const [explorationGoal, setExplorationGoal] = useState<{ x: number; y: number; z: number } | null>(null);
   const [visitedCells, setVisitedCells] = useState(0);
   const [botDimension, setBotDimension] = useState('');
+  const [routePoints, setRoutePoints] = useState<Array<{ x: number; y: number; z: number }>>([]);
   const [mapZoom, setMapZoom] = useState(1);
 
   useEffect(() => {
@@ -53,10 +54,12 @@ export default function Discovery({ accounts }: Props) {
     if (event.type === 'exploration-status' && event.explorationStatus) {
       setExplorationStatus(event.explorationStatus === 'stopped' ? 'stopped' : event.explorationStatus);
       setExplorationDetail(event.detail || '');
+      if (event.explorationStatus === 'stopped') setRoutePoints([]);
       if (event.goal) setExplorationGoal(event.goal);
     }
     if (event.type === 'exploration-position' && event.position) {
       setBotPosition(event.position);
+      if (event.route) setRoutePoints(event.route);
       if (event.goal) setExplorationGoal(event.goal);
       if (typeof event.visitedCells === 'number') setVisitedCells(event.visitedCells);
       if (event.dimension) setBotDimension(event.dimension);
@@ -148,6 +151,7 @@ export default function Discovery({ accounts }: Props) {
         <svg viewBox="0 0 600 340" role="img" aria-label="Coordinate map of recorded targets relative to the bot">
           {Array.from({ length: 13 }, (_, index) => <g key={index}><line x1={index * 50} y1="0" x2={index * 50} y2="340" /><line x1="0" y1={index * 30} x2="600" y2={index * 30} /></g>)}
           <line className="map-axis" x1="300" y1="0" x2="300" y2="340" /><line className="map-axis" x1="0" y1="170" x2="600" y2="170" />
+          {routePoints.length > 1 && <polyline className="map-route" points={routePoints.map(point => `${300 + (point.x - mapCenter.x) * mapScale},${170 + (point.z - mapCenter.z) * mapScale}`).join(' ')} />}
           {visibleRegions.slice(0, 300).map(region => <polygon key={'r-' + region.id} className={'map-region ' + region.level} points={`${300 + (region.x - mapCenter.x) * mapScale},${170 + (region.z - mapCenter.z) * mapScale - 6} ${300 + (region.x - mapCenter.x) * mapScale + 6},${170 + (region.z - mapCenter.z) * mapScale} ${300 + (region.x - mapCenter.x) * mapScale},${170 + (region.z - mapCenter.z) * mapScale + 6} ${300 + (region.x - mapCenter.x) * mapScale - 6},${170 + (region.z - mapCenter.z) * mapScale}`}><title>{region.level} interest · {region.score}/100 · {region.x}, {region.y}, {region.z}</title></polygon>)}
           {visibleTargets.slice(0, 500).map(target => <circle key={'t-' + target.server + target.dimension + target.x + ',' + target.y + ',' + target.z} className={'map-target ' + target.type} cx={300 + (target.x - mapCenter.x) * mapScale} cy={170 + (target.z - mapCenter.z) * mapScale} r={target.type === 'spawner' ? 4.5 : 3}><title>{target.type}: {target.block} · {target.x}, {target.y}, {target.z}</title></circle>)}
           {botPosition && <g className="map-bot"><circle cx="300" cy="170" r="9" /><circle cx="300" cy="170" r="3" /></g>}
