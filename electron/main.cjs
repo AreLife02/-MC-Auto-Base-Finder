@@ -14,6 +14,7 @@ const { createAccountStore } = require('./account-store.cjs');
 const { waitForBotEnd, shutdownSessions, canPublishStoppedStatus } = require('./session-shutdown.cjs');
 const { createSessionLifecycle } = require('./session-lifecycle.cjs');
 const { createSessionStartManager } = require('./session-start-manager.cjs');
+const { createAccountRemovalManager } = require('./account-removal-manager.cjs');
 const { createExplorationStartManager } = require('./exploration-start-manager.cjs');
 const { createRtpManager, validateRtpCommand } = require('./rtp-manager.cjs');
 const { createRtpDiscoveryLoop } = require('./rtp-discovery-loop.cjs');
@@ -28,6 +29,7 @@ let mainWindow;
 let shutdownExitAllowed = false;
 const sessionLifecycle = createSessionLifecycle();
 const sessionStartManager = createSessionStartManager();
+const accountRemovalManager = createAccountRemovalManager();
 const explorationStartManager = createExplorationStartManager();
 const explorationStartingDiscovery = new Set();
 const rtpManager = createRtpManager();
@@ -654,6 +656,9 @@ function scheduleReconnect(accountId) {
 }
 
 function startBot(accountId) {
+  if (accountRemovalManager.isRemoving(accountId)) {
+    return Promise.reject(new Error('This profile is being removed.'));
+  }
   return sessionStartManager.start(accountId, isCancelled => startBotInternal(accountId, isCancelled));
 }
 
@@ -883,14 +888,16 @@ function registerIpc() {
   });
   handleIpc('accounts:remove', async (_event, id) => {
     const accountId = String(id || '');
-    const existing = await readAccounts();
-    if (!existing.some(account => account.id === accountId)) throw new Error('Saved server profile was not found.');
-    await stopBot(accountId);
-    await accountStore.update(accounts => accounts.filter(account => account.id !== accountId));
-    accountStatuses.delete(accountId);
-    chatHistory.delete(accountId);
-    await fs.rm(authCacheDir(accountId), { recursive: true, force: true });
-    return true;
+    return accountRemovalManager.run(accountId, async () => {
+      const existing = await readAccounts();
+      if (!existing.some(account => account.id === accountId)) throw new Error('Saved server profile was not found.');
+      await stopBot(accountId);
+      await accountStore.update(accounts => accounts.filter(account => account.id !== accountId));
+      accountStatuses.delete(accountId);
+      chatHistory.delete(accountId);
+      await fs.rm(authCacheDir(accountId), { recursive: true, force: true });
+      return true;
+    });
   });
   handleIpc('targets:list', async () => readTargets());
   handleIpc('targets:search', async (_event, filters) => targetStore.search(filters));
