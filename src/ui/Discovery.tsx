@@ -102,7 +102,7 @@ export default function Discovery({ accounts }: Props) {
 
   const selected = accounts.find(account => account.id === selectedId);
   const visibleTargets = useMemo(() => targets
-    .filter(target => !selected || target.server === selected.host + ':' + selected.port)
+    .filter(target => !selected || target.server.toLocaleLowerCase() === (selected.host + ':' + selected.port).toLocaleLowerCase())
     .filter(target => !botDimension || target.dimension === botDimension)
     .filter(target => filter === 'all' || target.type === filter)
     .filter(target => !search || [target.block, target.server, target.dimension, target.type, target.x, target.y, target.z].some(value => String(value).toLocaleLowerCase().includes(search.toLocaleLowerCase())))
@@ -163,7 +163,7 @@ export default function Discovery({ accounts }: Props) {
     finally { setBusy(false); }
   }
 
-  const visibleRegions = regions.filter(region => selected && region.server === selected.host + ':' + selected.port && (!botDimension || region.dimension === botDimension));
+  const visibleRegions = regions.filter(region => selected && region.server.toLocaleLowerCase() === (selected.host + ':' + selected.port).toLocaleLowerCase() && (!botDimension || region.dimension === botDimension));
   const mapCenter = botPosition || (visibleTargets[0] ? { x: visibleTargets[0].x, z: visibleTargets[0].z } : { x: 0, z: 0 });
   const mapScale = 2.1 * mapZoom;
 
