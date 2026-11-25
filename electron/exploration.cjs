@@ -25,11 +25,30 @@ function isSafeStand(getBlock, x, y, z) {
   return true;
 }
 
+function isSafeTransition(getBlock, from, to) {
+  const dx = Math.abs(to.x - from.x);
+  const dz = Math.abs(to.z - from.z);
+  const dy = to.y - from.y;
+  if (dx + dz !== 1 || Math.abs(dy) > 1) return false;
+  if (!isSafeStand(getBlock, to.x, to.y, to.z)) return false;
+  // A one-block ascent needs extra headroom above the lower standing column.
+  if (dy === 1 && !isPassable(getBlock(from.x, from.y + 2, from.z))) return false;
+  return true;
+}
+
+function isWithinBoundary(position, origin, maxDistance) {
+  if (!origin || !Number.isFinite(maxDistance)) return true;
+  return Math.hypot(position.x - origin.x, position.z - origin.z) <= maxDistance;
+}
+
 function findPath(start, goal, getBlock, options = {}) {
   if (!start || !goal || typeof getBlock !== 'function') return null;
   const origin = { x: Math.floor(start.x), y: standY(start.y), z: Math.floor(start.z) };
   const destination = { x: Math.floor(goal.x), y: standY(goal.y), z: Math.floor(goal.z) };
   const maxNodes = Math.max(100, Math.min(Number(options.maxNodes) || MAX_SEARCH_NODES, 10000));
+  const boundaryOrigin = options.boundaryOrigin;
+  const maxDistance = Number(options.maxDistance);
+  if (!isWithinBoundary(origin, boundaryOrigin, maxDistance) || !isWithinBoundary(destination, boundaryOrigin, maxDistance)) return null;
   if (!isSafeStand(getBlock, origin.x, origin.y, origin.z) || !isSafeStand(getBlock, destination.x, destination.y, destination.z)) return null;
   if (nodeKey(origin) === nodeKey(destination)) return [origin];
 
@@ -64,7 +83,7 @@ function findPath(start, goal, getBlock, options = {}) {
       for (const dy of [0, 1, -1]) {
         const next = { x: current.x + dx, y: current.y + dy, z: current.z + dz };
         const key = nodeKey(next);
-        if (closed.has(key) || !isSafeStand(getBlock, next.x, next.y, next.z)) continue;
+        if (closed.has(key) || !isWithinBoundary(next, boundaryOrigin, maxDistance) || !isSafeTransition(getBlock, current, next)) continue;
         const stepCost = 1 + (dy === 1 ? 0.65 : dy === -1 ? 0.8 : 0);
         const tentative = current.g + stepCost;
         if (tentative >= (costs.get(key) ?? Infinity)) continue;
@@ -107,4 +126,4 @@ function chooseExplorationRoute(position, getBlock, options = {}) {
   return null;
 }
 
-module.exports = { DIRECTIONS, MAX_SEARCH_NODES, standY, isSafeStand, findPath, explorationCandidates, chooseExplorationRoute };
+module.exports = { DIRECTIONS, MAX_SEARCH_NODES, standY, isSafeStand, isSafeTransition, isWithinBoundary, findPath, explorationCandidates, chooseExplorationRoute };
