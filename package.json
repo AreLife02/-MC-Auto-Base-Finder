@@ -35,7 +35,7 @@
     "productName": "MC Auto Base Finder",
     "asar": true,
     "directories": { "output": "release" },
-    "files": ["dist/**/*", "electron/**/*", "package.json", "node_modules/**/*"],
+    "files": ["dist/**/*", "electron/**/*", "package.json"],
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
     "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
   }
