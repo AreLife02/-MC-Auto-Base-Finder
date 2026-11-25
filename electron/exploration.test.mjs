@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { standY, isSafeStand, findPath, explorationCandidates, chooseExplorationRoute } = require('./exploration.cjs');
+const { standY, isSafeStand, isSafeTransition, findPath, explorationCandidates, chooseExplorationRoute } = require('./exploration.cjs');
 
 function flatWorld({ min = -30, max = 30, hazards = [] } = {}) {
   const hazardSet = new Set(hazards.map(([x, y, z]) => [x, y, z].join(',')));
@@ -33,6 +33,29 @@ describe('safe loaded-world exploration planner', () => {
     expect(path[0]).toEqual({ x: 0, y: 1, z: 0 });
     expect(path.at(-1)).toEqual({ x: 4, y: 1, z: 0 });
     expect(path.length).toBe(5);
+  });
+
+  it('rejects an ascent when the lower column has no jump headroom and finds a safe detour', () => {
+    const base = flatWorld();
+    const world = (x, y, z) => x === 0 && y === 3 && z === 0
+      ? { name: 'stone', boundingBox: 'block' }
+      : base(x, y, z);
+    expect(isSafeTransition(world, { x: 0, y: 1, z: 0 }, { x: 1, y: 2, z: 0 })).toBe(false);
+    const path = findPath({ x: 0, y: 1, z: 0 }, { x: 1, y: 2, z: 0 }, world);
+    expect(path).not.toBeNull();
+    expect(path[1]).not.toEqual({ x: 1, y: 2, z: 0 });
+  });
+
+  it('keeps every planned node inside the exact exploration radius', () => {
+    const origin = { x: 0.75, z: 0.25 };
+    expect(findPath({ x: 0.75, y: 1, z: 0.25 }, { x: -128.5, y: 1, z: 0 }, flatWorld({ min: -140 }), {
+      boundaryOrigin: origin, maxDistance: 128
+    })).toBeNull();
+    const path = findPath({ x: 0, y: 1, z: 0 }, { x: 4, y: 1, z: 0 }, flatWorld(), {
+      boundaryOrigin: { x: 0.5, z: 0.5 }, maxDistance: 4
+    });
+    expect(path).not.toBeNull();
+    expect(path.every(point => Math.hypot(point.x - 0.5, point.z - 0.5) <= 4)).toBe(true);
   });
 
   it('does not plan through an unloaded gap or unsafe destination', () => {
