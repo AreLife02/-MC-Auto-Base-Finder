@@ -8,7 +8,11 @@ function normalizeAccounts(accounts) {
   for (const account of accounts) {
     try {
       if (!account || typeof account !== 'object' || Array.isArray(account) ||
-        typeof account.id !== 'string' || !account.id.trim() || account.id.length > 64) continue;
+        typeof account.id !== 'string' || !account.id.trim() || account.id.length > 64 ||
+        typeof account.name !== 'string' || !account.name.trim() || account.name.length > 40 ||
+        typeof account.host !== 'string' || !account.host.trim() || account.host.length > 253 ||
+        !Number.isInteger(account.port) || account.port < 1 || account.port > 65535 ||
+        typeof account.version !== 'string' || !account.version.trim() || account.version.length > 24) continue;
       valid.push({ ...account });
     } catch {
       // Ignore malformed records while retaining other recoverable profiles.
