@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('mcFinder', {
   sendChat: (id, message) => ipcRenderer.invoke('bot:send', id, message),
   getChatHistory: id => ipcRenderer.invoke('bot:history', id),
   getTargets: () => ipcRenderer.invoke('targets:list'),
+  searchTargets: filters => ipcRenderer.invoke('targets:search', filters),
   startDiscovery: id => ipcRenderer.invoke('discovery:start', id),
   stopDiscovery: id => ipcRenderer.invoke('discovery:stop', id),
   openMicrosoftLink: () => ipcRenderer.invoke('auth:open-microsoft'),
