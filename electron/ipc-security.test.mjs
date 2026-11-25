@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { isTrustedIpcSender, isValidAccountId } = require('./ipc-security.cjs');
+const { isTrustedIpcSender, isTrustedNavigationUrl, isValidAccountId } = require('./ipc-security.cjs');
 
 function eventFor(url, options = {}) {
   const mainFrame = { url };
@@ -38,6 +38,15 @@ describe('IPC sender security', () => {
     expect(isValidAccountId('../accounts.json')).toBe(false);
     expect(isValidAccountId('not-a-uuid')).toBe(false);
     expect(isValidAccountId(null)).toBe(false);
+  });
+
+  it('blocks renderer redirects outside the exact packaged or development URL', () => {
+    expect(isTrustedNavigationUrl('file:///app/dist/index.html', 'file:///app/dist/index.html')).toBe(true);
+    expect(isTrustedNavigationUrl('file:///app/other.html', 'file:///app/dist/index.html')).toBe(false);
+    expect(isTrustedNavigationUrl('https://example.com/', 'file:///app/dist/index.html')).toBe(false);
+    expect(isTrustedNavigationUrl('http://127.0.0.1:5173/assets/app.js', '', true)).toBe(true);
+    expect(isTrustedNavigationUrl('http://127.0.0.1:5173.evil.example/', '', true)).toBe(false);
+    expect(isTrustedNavigationUrl(undefined, '', true)).toBe(false);
   });
 
 });
