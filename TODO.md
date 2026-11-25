@@ -9,6 +9,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] React + TypeScript desktop UI and navigation
 - [x] Dashboard and local account profile management
 - [x] Local persistence for account profiles
+- [x] Serialized account-profile updates with atomic writes and valid-backup recovery
 - [~] CI dependency installation, typecheck, automated tests, renderer build, and Windows NSIS packaging (must be green on the latest commit)
 - [ ] Install and verify the Windows installer on a clean Windows 11 environment
 
