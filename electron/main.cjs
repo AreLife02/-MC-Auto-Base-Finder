@@ -13,6 +13,7 @@ const { createAccountStore } = require('./account-store.cjs');
 const { shutdownSessions } = require('./session-shutdown.cjs');
 const { createSessionLifecycle } = require('./session-lifecycle.cjs');
 const { createRtpManager, validateRtpCommand } = require('./rtp-manager.cjs');
+const { waitForLoadedArea } = require('./world-readiness.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -169,22 +170,7 @@ function readLoadedBlock(bot, x, y, z) {
   }
 }
 
-async function waitForLoadedArea(bot, timeoutMs = 12000, isCancelled = () => false) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (isCancelled()) throw new Error('RTP request cancelled.');
-    if (!bot.entity || !bot.entity.position || typeof bot.blockAt !== 'function') throw new Error('Bot disconnected before the new area loaded.');
-    const position = bot.entity.position;
-    const vector = bot.entity.position.constructor;
-    const feet = bot.blockAt(new vector(Math.floor(position.x), Math.floor(position.y), Math.floor(position.z)));
-    const floor = bot.blockAt(new vector(Math.floor(position.x), Math.floor(position.y) - 1, Math.floor(position.z)));
-    if (feet && floor) return true;
-    await new Promise(resolve => setTimeout(resolve, 250));
-  }
-  throw new Error('Teleport was detected, but the new area did not load in time.');
-}
-
-async function startRtpDiscovery(accountId) {
+async function startRtpDiscoveryaccountId) {
   if (rtpTasks.has(accountId)) throw new Error('An RTP discovery request is already running for this bot.');
   const task = { cancelled: false };
   rtpTasks.set(accountId, task);
@@ -199,7 +185,7 @@ async function startRtpDiscovery(accountId) {
   try {
     const result = await rtpManager.start(accountId, session.bot, command);
     if (task.cancelled) throw new Error('RTP request cancelled.');
-    await waitForLoadedArea(session.bot, 12000, () => task.cancelled);
+    await waitForLoadedArea(session.bot, { timeoutMs: 12000, isCancelled: () => task.cancelled });
     if (task.cancelled) throw new Error('RTP request cancelled.');
     if (sessions.get(accountId) !== session || session.status !== 'online') throw new Error('Bot disconnected after teleport.');
     await startDiscovery(accountId);
