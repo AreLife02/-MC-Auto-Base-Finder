@@ -1,14 +1,14 @@
 # MC Auto Base Finder
 
-A free, local-first Windows desktop application for managing Minecraft Java accounts and inspecting world data that the connected client is legitimately sent.
+A free, local-first Windows desktop application for managing Minecraft Java account profiles and inspecting only world data that a connected client is legitimately sent.
 
-> **Current status:** Phase 1 foundation. The desktop shell, navigation, local account profiles, and Windows CI build are being established. Minecraft network connections, discovery, and target scanning are not implemented yet.
+> **Current status:** Phase 1 desktop foundation is present in the repository: Electron shell, React/TypeScript interface, navigation, dashboard, and local server-profile storage. The Minecraft connection adapter, live bot controls, discovery scanner, and target registry are not implemented yet. The Windows CI workflow is being added; do not treat source presence as proof that an installer has been tested.
 
 ## Goals
 
-- Windows 11 desktop app with a dark, focused interface
-- Account profiles stored locally (never commit account data or tokens)
-- Mineflayer-based connection layer, starting with one bot
+- Windows 11 desktop app with a focused dark interface
+- Local account profiles (never commit credentials, authentication caches, or webhook URLs)
+- Mineflayer connection adapter, starting with one bot
 - Discovery limited to chunks and block data actually sent to the client
 - Target registry with coordinate de-duplication and local history
 - Notifications and recovery with explicit server-rule compliance
@@ -18,7 +18,7 @@ A free, local-first Windows desktop application for managing Minecraft Java acco
 
 - Electron + React + TypeScript + Vite
 - Node.js main process and a narrowly-scoped preload bridge
-- Mineflayer (planned connection adapter)
+- Mineflayer (planned connection adapter; protocol compatibility must be verified before enabling)
 - SQLite (planned persistence for discoveries and history)
 
 ## Development
@@ -27,13 +27,10 @@ Requirements: Node.js 22 LTS or newer and npm.
 
 ```powershell
 npm install
-npm run dev
-```
-
-Build the renderer and type-check:
-
-```powershell
+npm run typecheck
+npm test
 npm run build
+npm run dev
 ```
 
 Package a Windows installer (run on Windows):
@@ -42,18 +39,20 @@ Package a Windows installer (run on Windows):
 npm run dist:win
 ```
 
+The installer output is written to `release/`.
+
+## EasyAFK reference and licensing
+
+[EasyAFK](https://github.com/sfh21/EasyAFK) is used as an architectural reference for its Electron + Mineflayer desktop approach, isolated account sessions, per-account lifecycle controls, chat handling, and local-data privacy model. Its repository is MIT-licensed. This project does not claim ownership of EasyAFK code and does not copy its implementation; any future reuse must preserve the original MIT copyright and license notice, and third-party dependency licenses remain separate.
+
 ## Safety and server rules
 
-The application must not bypass anti-cheat, access hidden/unloaded world data, or automate actions prohibited by a server. Discovery will only inspect block data available to the connected client in an environment where the server permits this use. Do not use this software on a server whose rules prohibit bots, alternate accounts, or scanning.
+The application must not bypass anti-cheat, access hidden/unloaded world data, or automate actions prohibited by a server. Discovery may inspect only block data available to the connected client, and only in an environment where the server permits bots and scanning. Do not use this software on a server whose rules prohibit bots, alternate accounts, or scanning.
 
 ## Privacy
 
-Account profiles contain only user-defined labels, server host/port, and Minecraft version. Authentication tokens and credentials must remain in the operating system's local application data and must never be committed. Do not share logs containing private server details.
+Account profiles currently contain user-defined labels, server host/port, and Minecraft version. Authentication tokens and credentials must remain in operating-system-protected local storage and must never be committed. Do not share logs containing private server details.
 
 ## Project status
 
-See [TODO.md](TODO.md) for the implementation roadmap and verified status. The first milestone is a working Windows desktop shell; a successful CI build is not the same as a locally tested Windows installer.
-
-## License
-
-This project is licensed under the MIT License. See [LICENSE](LICENSE).
+See [TODO.md](TODO.md) for implementation status. A successful CI build is not the same as a locally tested Windows installer or a verified connection to a real server.
