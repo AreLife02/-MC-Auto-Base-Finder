@@ -5,7 +5,7 @@ const MAX_TIMEOUT_MS = 45000;
 function validateRtpCommand(command) {
   const value = String(command || '').trim();
   if (!value) throw new Error('Configure an RTP command for this server first.');
-  if (value.length > 128 || !value.startsWith('/') || /[\r\n]/.test(value)) {
+  if (value.length > 128 || !value.startsWith('/') || /[\\r\\n]/.test(value)) {
     throw new Error('RTP command must be a single slash command of at most 128 characters.');
   }
   return value;
@@ -27,6 +27,9 @@ function createRtpManager(options = {}) {
     catch (error) { return Promise.reject(error); }
 
     const origin = { x: bot.entity.position.x, y: bot.entity.position.y, z: bot.entity.position.z };
+    if (![origin.x, origin.y, origin.z].every(Number.isFinite)) {
+      return Promise.reject(new Error('Bot position is invalid; RTP cannot be safely confirmed.'));
+    }
     const originDimension = bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown';
     const timeoutMs = Math.max(MIN_TIMEOUT_MS, Math.min(Number(config.timeoutMs) || DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS));
     const minDistance = Math.max(4, Math.min(Number(config.minDistance) || 8, 64));
@@ -65,6 +68,9 @@ function createRtpManager(options = {}) {
       const check = () => {
         if (!bot.entity || !bot.entity.position) return;
         const position = bot.entity.position;
+        // Ignore malformed movement updates. NaN/Infinity must never be treated
+        // as evidence that a teleport occurred.
+        if (![position.x, position.y, position.z].every(Number.isFinite)) return;
         const dimension = bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown';
         const distance = Math.hypot(position.x - origin.x, position.z - origin.z);
         if (dimension !== originDimension || distance >= minDistance) {
