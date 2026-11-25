@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -47,5 +47,27 @@ describe('persistent exploration progress', () => {
     expect(await reopened.getVisited('play.example:25565', 'minecraft:overworld')).toEqual(new Set(['1,2', '2,2']));
     expect(await reopened.getVisited('play.example:25565', 'minecraft:the_nether')).toEqual(new Set(['1,2']));
     expect(await reopened.getVisited('other.example:25565', 'minecraft:overworld')).toEqual(new Set());
+  });
+
+  it('recovers progress from the last valid backup when the primary file is corrupted', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-progress-backup-'));
+    directories.push(directory);
+    const file = join(directory, 'progress.json');
+    const store = createExplorationStore(file);
+    await store.markVisited('play.example:25565', 'minecraft:overworld', '1,2');
+    await store.markVisited('play.example:25565', 'minecraft:overworld', '2,2');
+    const backup = JSON.parse(await readFile(file + '.bak', 'utf8'));
+    expect(backup.map(item => item.cellKey)).toEqual(['1,2']);
+    await writeFile(file, '{broken json', 'utf8');
+    expect(await createExplorationStore(file).getVisited('play.example:25565', 'minecraft:overworld')).toEqual(new Set(['1,2']));
+  });
+
+  it('fails visibly when both exploration progress files are invalid', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-progress-corrupt-'));
+    directories.push(directory);
+    const file = join(directory, 'progress.json');
+    await writeFile(file, '{broken json', 'utf8');
+    await writeFile(file + '.bak', '{}', 'utf8');
+    await expect(createExplorationStore(file).read()).rejects.toThrow('backup');
   });
 });
