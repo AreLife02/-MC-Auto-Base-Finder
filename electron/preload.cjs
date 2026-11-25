@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('mcFinder', {
   getTargets: () => ipcRenderer.invoke('targets:list'),
   searchTargets: filters => ipcRenderer.invoke('targets:search', filters),
   getRegions: () => ipcRenderer.invoke('regions:list'),
+  getEvents: filters => ipcRenderer.invoke('events:list', filters),
   startExploration: (id, options) => ipcRenderer.invoke('exploration:start', id, options),
   stopExploration: id => ipcRenderer.invoke('exploration:stop', id),
   getExplorationState: id => ipcRenderer.invoke('exploration:state', id),
@@ -21,6 +22,11 @@ contextBridge.exposeInMainWorld('mcFinder', {
   stopDiscovery: id => ipcRenderer.invoke('discovery:stop', id),
   openMicrosoftLink: () => ipcRenderer.invoke('auth:open-microsoft'),
   copyText: value => ipcRenderer.invoke('clipboard:write', value),
+  onAppEvent: callback => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('app:event', listener);
+    return () => ipcRenderer.removeListener('app:event', listener);
+  },
   onBotEvent: callback => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('bot:event', listener);
