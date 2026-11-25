@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
 const mineflayer = require('mineflayer');
 const { targetKey, scanLoadedTargets } = require('./discovery.cjs');
+const { createTargetStore } = require('./discovery-store.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -28,24 +29,9 @@ function targetFile() {
   return path.join(app.getPath('userData'), 'discovered-targets.json');
 }
 
-async function readTargets() {
-  try {
-    const raw = await fs.readFile(targetFile(), 'utf8');
-    const value = JSON.parse(raw);
-    return Array.isArray(value) ? value : [];
-  } catch (error) {
-    if (error && error.code === 'ENOENT') return [];
-    throw error;
-  }
-}
-
-async function writeTargets(targets) {
-  const file = targetFile();
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const temp = file + '.tmp';
-  await fs.writeFile(temp, JSON.stringify(targets.slice(-MAX_STORED_TARGETS), null, 2), { encoding: 'utf8', mode: 0o600 });
-  await fs.rename(temp, file);
-}
+const targetStore = createTargetStore(targetFile(), { maxTargets: MAX_STORED_TARGETS });
+const readTargets = () => targetStore.read();
+const writeTargets = targets => targetStore.write(targets);
 
 async function scanAccountTargets(accountId) {
   if (discoveryBusy.has(accountId)) return;
@@ -66,21 +52,9 @@ async function scanAccountTargets(accountId) {
     }
 
     const stored = await readTargets();
-    const byKey = new Map(stored.map(target => [targetKey(target), target]));
-    const newlyFound = [];
-    for (const item of found) {
-      const key = targetKey(item);
-      const existing = byKey.get(key);
-      if (existing) {
-        existing.lastSeen = item.lastSeen;
-        existing.accountId = accountId;
-      } else {
-        byKey.set(key, item);
-        newlyFound.push(item);
-      }
-    }
-    const updated = Array.from(byKey.values()).slice(-MAX_STORED_TARGETS);
-    await writeTargets(updated);
+    const knownKeys = new Set(stored.map(targetKey));
+    const newlyFound = found.filter(item => !knownKeys.has(targetKey(item)));
+    const updated = await targetStore.upsert(found);
     emitBotEvent(accountId, 'discovery-targets', { targets: found, newCount: newlyFound.length, total: updated.length });
     emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: newlyFound.length ? `Found ${newlyFound.length} new target(s)` : `Area checked; ${found.length} known target(s) refreshed` });
   } catch (error) {
@@ -303,6 +277,7 @@ function registerIpc() {
     return true;
   });
   ipcMain.handle('targets:list', async () => readTargets());
+  ipcMain.handle('targets:search', async (_event, filters) => targetStore.search(filters));
   ipcMain.handle('discovery:start', (_event, id) => startDiscovery(id));
   ipcMain.handle('discovery:stop', (_event, id) => { stopDiscovery(id, 'Stopped by user'); return true; });
   ipcMain.handle('bot:start', (_event, id) => startBot(id));
