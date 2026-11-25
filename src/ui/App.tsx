@@ -80,6 +80,7 @@ function App() {
         page === 'Bot Manager' ? <BotManager accounts={accounts} onRefresh={refresh} onGoAccounts={() => setPage('Accounts')} /> :
         page === 'Discovery' ? <Discovery accounts={accounts} /> :
         page === 'Base Finder' ? <BaseFinder /> :
+        page === 'Map' ? <WorldMap accounts={accounts} /> :
         page === 'Settings' ? <Settings accounts={accounts} onRefresh={refresh} /> :
         page === 'Notifications' || page === 'History' ? <EventLog page={page} /> :
         <ComingSoon page={page} />}
@@ -176,6 +177,94 @@ function Settings({ accounts, onRefresh }: { accounts: AccountProfile[]; onRefre
       {webhookMessage && <div className={webhookMessage.includes('securely') || webhookMessage.includes('removed') ? 'notice' : 'error-banner'}>{webhookMessage}</div>}
     </form>
     <div className="notice"><strong>Safety:</strong> Configure RTP only on servers that explicitly allow bot commands and discovery. Discord delivery is opt-in and uses a securely stored webhook.</div>
+  </section>;
+}
+
+
+function WorldMap({ accounts }: { accounts: AccountProfile[] }) {
+  const [selectedId, setSelectedId] = useState('');
+  const [targets, setTargets] = useState<DiscoveryTarget[]>([]);
+  const [regions, setRegions] = useState<DiscoveryRegion[]>([]);
+  const [position, setPosition] = useState<{ x: number; y: number; z: number } | null>(null);
+  const [dimension, setDimension] = useState('');
+  const [goal, setGoal] = useState<{ x: number; y: number; z: number } | null>(null);
+  const [route, setRoute] = useState<Array<{ x: number; y: number; z: number }>>([]);
+  const [zoom, setZoom] = useState(1);
+  const selected = accounts.find(account => account.id === selectedId);
+
+  useEffect(() => {
+    if (!selectedId && accounts.length) setSelectedId(accounts[0].id);
+    if (selectedId && !accounts.some(account => account.id === selectedId)) setSelectedId(accounts[0]?.id || '');
+  }, [accounts, selectedId]);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    let active = true;
+    setPosition(null);
+    setDimension('');
+    setGoal(null);
+    setRoute([]);
+    Promise.all([
+      window.mcFinder.getTargets(),
+      window.mcFinder.getRegions(),
+      window.mcFinder.getExplorationState(selectedId)
+    ]).then(([nextTargets, nextRegions, snapshot]) => {
+      if (!active) return;
+      setTargets(nextTargets);
+      setRegions(nextRegions);
+      setPosition(snapshot.position);
+      setDimension(snapshot.dimension || '');
+      setGoal(snapshot.goal);
+      setRoute(snapshot.route);
+    }).catch(() => undefined);
+    const unsubscribeBot = window.mcFinder.onBotEvent(event => {
+      if (event.accountId !== selectedId) return;
+      if ((event.type === 'bot-position' || event.type === 'exploration-position') && event.position) setPosition(event.position);
+      if (event.dimension) setDimension(event.dimension);
+      if (event.type === 'exploration-position') {
+        setRoute(event.route || []);
+        setGoal(event.goal || null);
+      }
+      if (event.type === 'exploration-status' && event.explorationStatus === 'stopped') setRoute([]);
+    });
+    const unsubscribeApp = window.mcFinder.onAppEvent(event => {
+      if (event.type === 'target-found') {
+        window.mcFinder.getTargets().then(items => { if (active) setTargets(items); }).catch(() => undefined);
+        window.mcFinder.getRegions().then(items => { if (active) setRegions(items); }).catch(() => undefined);
+      }
+    });
+    return () => { active = false; unsubscribeBot(); unsubscribeApp(); };
+  }, [selectedId]);
+
+  const server = selected ? (selected.host + ':' + selected.port).toLocaleLowerCase() : '';
+  const serverTargets = useMemo(() => targets.filter(target => target.server.toLocaleLowerCase() === server), [targets, server]);
+  const activeDimension = dimension || serverTargets[0]?.dimension || '';
+  const visibleTargets = serverTargets.filter(target => !activeDimension || target.dimension === activeDimension);
+  const visibleRegions = regions.filter(region => region.server.toLocaleLowerCase() === server && (!activeDimension || region.dimension === activeDimension));
+  const center = position || (visibleTargets[0] ? { x: visibleTargets[0].x, y: visibleTargets[0].y, z: visibleTargets[0].z } : { x: 0, y: 0, z: 0 });
+  const scale = 2 * zoom;
+  const px = (x: number) => 300 + (x - center.x) * scale;
+  const pz = (z: number) => 170 + (z - center.z) * scale;
+
+  return <section>
+    <div className="page-heading"><div><div className="eyebrow">RECORDED WORLD COORDINATES</div><h1>Map</h1><p>Visualize discovered targets and the selected bot's latest known position.</p></div><span className="subtle-tag">{activeDimension ? activeDimension.replace('minecraft:', '').toUpperCase() : 'NO DIMENSION'}</span></div>
+    <div className="panel">
+      <div className="panel-head"><div><h3>Coordinate map</h3><p>Only recorded, client-observed targets are shown.</p></div><span className="subtle-tag">{visibleTargets.length} TARGETS</span></div>
+      <div className="map-heading"><select value={selectedId} onChange={event => setSelectedId(event.target.value)}>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} — {account.host}:{account.port}</option>)}</select><div><button className="mini-button" onClick={() => setZoom(value => Math.max(0.5, value / 1.25))}>−</button><span>{zoom.toFixed(2)}×</span><button className="mini-button" onClick={() => setZoom(value => Math.min(4, value * 1.25))}>+</button></div></div>
+      {!selected ? <div className="empty-state"><p>Add a server profile to view its map.</p></div> : <div className="coordinate-map">
+        <svg viewBox="0 0 600 340" role="img" aria-label="Coordinate map of discovered targets and bot position">
+          {Array.from({ length: 13 }, (_, index) => <g key={index}><line x1={index * 50} y1="0" x2={index * 50} y2="340" /><line x1="0" y1={index * 30} x2="600" y2={index * 30} /></g>)}
+          <line className="map-axis" x1="300" y1="0" x2="300" y2="340" /><line className="map-axis" x1="0" y1="170" x2="600" y2="170" />
+          {route.length > 1 && <polyline className="map-route" points={route.map(point => px(point.x) + ',' + pz(point.z)).join(' ')} />}
+          {visibleRegions.slice(0, 300).map(region => <polygon key={'r-' + region.id} className={'map-region ' + region.level} points={px(region.x)+','+(pz(region.z)-6)+' '+(px(region.x)+6)+','+pz(region.z)+' '+px(region.x)+','+(pz(region.z)+6)+' '+(px(region.x)-6)+','+pz(region.z)} />)}
+          {visibleTargets.slice(0, 1000).map(target => <circle key={target.server + ':' + target.dimension + ':' + target.x + ':' + target.y + ':' + target.z} className={'map-target ' + target.type} cx={px(target.x)} cy={pz(target.z)} r="4" />)}
+          {goal && <circle className="map-goal" cx={px(goal.x)} cy={pz(goal.z)} r="8" />}
+          {position && <g className="map-bot"><circle cx={px(position.x)} cy={pz(position.z)} r="9" /><circle cx={px(position.x)} cy={pz(position.z)} r="3" /></g>}
+        </svg>
+      </div>}
+      <div className="map-legend"><span><i style={{ background: '#f2a56d' }} /> Spawner</span><span><i style={{ background: '#c99be9' }} /> Shulker</span><span><i style={{ background: '#8fb9e8' }} /> Container</span><span><i style={{ background: '#b4e878' }} /> Region</span><span><i style={{ background: '#c6f58e' }} /> Bot</span></div>
+      <p className="map-caption">Center: {center.x.toFixed(1)}, {center.z.toFixed(1)} · Bot: {position ? position.x.toFixed(1) + ', ' + position.y.toFixed(1) + ', ' + position.z.toFixed(1) : 'not connected'} · Markers are filtered to one server and dimension.</p>
+    </div>
   </section>;
 }
 
