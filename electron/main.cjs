@@ -675,11 +675,14 @@ async function startBotInternal(accountId, isCancelled) {
       auth: 'microsoft',
       profilesFolder: authDirectory,
       version: account.version,
-      onMsaCode: data => emitBotEvent(accountId, 'auth-code', {
-        userCode: data.user_code,
-        verificationUri: data.verification_uri,
-        expiresIn: data.expires_in
-      })
+      onMsaCode: data => {
+        if (sessions.get(accountId)?.bot !== bot) return;
+        emitBotEvent(accountId, 'auth-code', {
+          userCode: data.user_code,
+          verificationUri: data.verification_uri,
+          expiresIn: data.expires_in
+        });
+      }
     });
   } catch (error) {
     setAccountStatus(accountId, 'error', error.message || String(error));
