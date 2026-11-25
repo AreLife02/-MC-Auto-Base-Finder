@@ -121,6 +121,8 @@ async function scanAccountTargets(accountId, generation = discoveryGeneration.ge
 }
 
 function stopDiscovery(accountId, detail = 'Discovery stopped') {
+  const session = sessions.get(accountId);
+  if (session) session.resumeDiscoveryAfterRespawn = false;
   const timer = discoveryTimers.get(accountId);
   if (timer) clearInterval(timer);
   discoveryTimers.delete(accountId);
@@ -567,9 +569,10 @@ async function startBot(accountId) {
   bot.on('death', () => {
     if (sessions.get(accountId) !== session || session.dead) return;
     session.dead = true;
-    session.resumeDiscoveryAfterRespawn = discoveryTimers.has(accountId);
+    const resumeDiscovery = discoveryTimers.has(accountId);
     stopExploration(accountId, 'Bot died; movement stopped until respawn');
     stopDiscovery(accountId, 'Bot died; discovery paused until respawn');
+    session.resumeDiscoveryAfterRespawn = resumeDiscovery;
     session.status = 'recovering';
     setAccountStatus(accountId, 'recovering', 'Bot died. Waiting for the server to respawn this client.');
   });
