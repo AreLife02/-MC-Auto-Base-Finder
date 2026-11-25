@@ -90,7 +90,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Malformed persisted account, target, event, and exploration records cannot throw during normalization and prevent recovery writes.
 - [x] Added regression tests proving account, target, event, and exploration stores recover from malformed primary records, accept new writes, and retain the valid backup.
 - [x] Added flush-barrier tests for account, target, event, and exploration persistence queues.
-- [x] Account-profile persistence rejects a nonempty JSON array with no valid profile identifiers, recovers from its last valid backup, and does not overwrite that backup during recovery writes.
+- [x] Account-profile persistence validates the required id, name, host, port, and version fields; it rejects a nonempty array with no valid profiles, recovers from the last valid backup, and does not overwrite that backup during recovery writes.
 - [x] Expanded server identity tests for IPv4, IPv6 literals, hostname case, trailing DNS dots, and explicit ports.
 - [x] Exploration startup is single-flight per account and supports cancellation during asynchronous preparation; owned discovery work is stopped if startup is cancelled or fails.
 - [x] Added tests for duplicate exploration starts, cancellation, account isolation, retry cleanup, and bulk cancellation.
@@ -106,12 +106,11 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Account, target, event, and exploration write queues are all flushed before the final application quit.
 - [x] RTP discovery remains bound to the bot session that started it; RTP command changes cancel the active loop before the new command is persisted.
 - [x] Added a regression test proving concurrent upserts report a shared new target only once.
-- [x] Account persistence now treats a nonempty profile array with no valid identifiers as corrupt, recovers from the last valid backup, and preserves that backup during the next write.
 - [x] RTP discovery dwell-timer cleanup tolerates timer-clear failures and zero-valued timer handles; regression coverage verifies cancellation still settles.
 - [x] App-level bot-status subscription refreshes saved account states across page navigation; Bot Manager ignores stale chat-history responses after account selection changes.
 - [x] Discovery recomputes region scores only when a scan reports newly added targets, avoiding repeated full-region analysis on unchanged scan results.
 - [ ] Run the full automated test suite and Windows packaging on the current branch HEAD.
-- [ ] Verify current-head UI and lifecycle changes through the Ubuntu CI typecheck/test/build job; recent runs continue to fail before any job steps are assigned.
+- [ ] Verify current-head account schema, UI, and lifecycle changes through the Ubuntu CI typecheck/test/build job; recent runs continue to fail before any job steps are assigned.
 - [ ] Confirm the new split workflow executes its Ubuntu verification job and the dependent Windows packaging job on the current HEAD. Previous Windows-only runs (including `45698213789`) failed with an empty job step list and no artifact before runner assignment; retries also failed before steps started. This is not a source-code test result.
 
 ## Latest branch hardening — awaiting CI verification
@@ -139,7 +138,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Add a terminal-session event guard so late login, spawn, death, respawn, chat, and authentication-code events cannot revive a replaced, stopped, kicked, or failed Mineflayer session.
 - [x] Make RTP manager cleanup resilient to listener-removal errors and partial listener-registration failures; release only the task that owns the account slot.
 - [x] Add regression coverage for discovery radius filtering, duplicate-safe region scoring, terminal Mineflayer event guards, RTP cleanup failures, and loop restart after cancellation.
-- [ ] Execute the new and full automated test suites plus typecheck/build on the current HEAD. Latest run `45703802130` on current head `a772e95b...` failed with an empty verification-job step list; no test step ran and the Windows package job was skipped. This is a runner allocation failure, not a source test result.
+- [ ] Execute the new and full automated test suites plus typecheck/build on the current HEAD. Latest rerun `45705040776` (attempt 2) on commit `b8a12d13...` still failed before any verification step was assigned; Windows packaging was skipped. The newer account-schema hardening commit is not covered by that run. This is a runner allocation failure, not a source test result.
 - [ ] Verify current-HEAD Windows NSIS packaging and perform the eventual Minecraft server acceptance test after implementation is complete.
 
 ### Audit notes
