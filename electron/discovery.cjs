@@ -1,4 +1,5 @@
 const TARGET_BLOCKS = new Set([
+  'spawner',
   'mob_spawner',
   'chest',
   'trapped_chest',
@@ -6,9 +7,9 @@ const TARGET_BLOCKS = new Set([
 ]);
 
 function classifyBlock(name) {
-  if (name === 'mob_spawner') return 'spawner';
+  if (name === 'spawner' || name === 'mob_spawner') return 'spawner';
   if (name === 'chest' || name === 'trapped_chest' || name === 'barrel') return 'container';
-  if (typeof name === 'string' && /^[a-z]+_shulker_box$/.test(name)) return 'shulker';
+  if (name === 'shulker_box' || (typeof name === 'string' && /^[a-z]+_shulker_box$/.test(name))) return 'shulker';
   return null;
 }
 
