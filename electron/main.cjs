@@ -240,10 +240,14 @@ async function startRtpDiscovery(accountId) {
       throw new Error('Bot is no longer online; repeated RTP discovery stopped.');
     }
     const waitForIdleScan = async () => {
+      const deadline = Date.now() + 30000;
       while (discoveryBusy.has(accountId)) {
         if (task.cancelled) throw new Error('RTP request cancelled.');
         if (sessions.get(accountId) !== session || session.status !== 'online') {
           throw new Error('Bot disconnected while waiting for the previous scan.');
+        }
+        if (Date.now() >= deadline) {
+          throw new Error('The previous discovery scan did not finish within 30 seconds; repeated RTP discovery stopped.');
         }
         await new Promise(resolve => setTimeout(resolve, 100));
       }
