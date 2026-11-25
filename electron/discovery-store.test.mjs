@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -109,5 +109,30 @@ describe('persistent discovery target store', () => {
     const directory = await mkdtemp(join(tmpdir(), 'mc-finder-empty-'));
     directories.push(directory);
     expect(await createTargetStore(join(directory, 'missing.json')).read()).toEqual([]);
+  });
+
+  it('recovers the last valid target snapshot when the primary file is corrupted', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-backup-'));
+    directories.push(directory);
+    const file = join(directory, 'targets.json');
+    const store = createTargetStore(file);
+    await store.upsert([sample()]);
+    await store.upsert([sample({ x: 11 })]);
+    const backup = JSON.parse(await readFile(file + '.bak', 'utf8'));
+    expect(backup).toHaveLength(1);
+    expect(backup[0].x).toBe(10);
+
+    await writeFile(file, '{broken json', 'utf8');
+    const recovered = await createTargetStore(file).read();
+    expect(recovered).toHaveLength(1);
+    expect(recovered[0].x).toBe(10);
+  });
+
+  it('reports unrecoverable corruption when neither primary nor backup is valid', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-corrupt-'));
+    directories.push(directory);
+    const file = join(directory, 'targets.json');
+    await writeFile(file, '{broken json', 'utf8');
+    await expect(createTargetStore(file).read()).rejects.toThrow('backup');
   });
 });
