@@ -5,7 +5,7 @@ const MAX_TIMEOUT_MS = 45000;
 function validateRtpCommand(command) {
   const value = String(command || '').trim();
   if (!value) throw new Error('Configure an RTP command for this server first.');
-  if (value.length > 128 || !value.startsWith('/') || /[\r\n]/.test(value)) {
+  if (value.length > 128 || !value.startsWith('/') || /[\\r\\n]/.test(value)) {
     throw new Error('RTP command must be a single slash command of at most 128 characters.');
   }
   return value;
@@ -18,7 +18,7 @@ function createRtpManager(options = {}) {
 
   function start(accountId, bot, rawCommand, config = {}) {
     if (tasks.has(accountId)) return Promise.reject(new Error('An RTP request is already running for this bot.'));
-    if (!bot || !bot.entity || !bot.entity.position || typeof bot.chat !== 'function' || typeof bot.on !== 'function') {
+    if (!bot || !bot.entity || !bot.entity.position || typeof bot.chat !== 'function' || typeof bot.on !== 'function' || typeof bot.removeListener !== 'function') {
       return Promise.reject(new Error('Bot must be online and spawned before requesting RTP.'));
     }
 
@@ -40,6 +40,9 @@ function createRtpManager(options = {}) {
         bot.removeListener('spawn', check);
         bot.removeListener('respawn', check);
         bot.removeListener('death', onDeath);
+        bot.removeListener('end', onEnd);
+        bot.removeListener('kicked', onKicked);
+        bot.removeListener('error', onError);
         tasks.delete(accountId);
       };
       const finish = (error, result) => {
@@ -50,6 +53,12 @@ function createRtpManager(options = {}) {
         else resolve(result);
       };
       const onDeath = () => finish(new Error('Bot died before RTP teleport was confirmed.'));
+      const onEnd = () => finish(new Error('Bot disconnected before RTP teleport was confirmed.'));
+      const onKicked = reason => {
+        const detail = typeof reason === 'string' ? reason : 'The server disconnected this bot.';
+        finish(new Error('Bot was kicked before RTP teleport was confirmed: ' + detail.slice(0, 200)));
+      };
+      const onError = error => finish(new Error('Bot connection failed before RTP teleport was confirmed: ' + (error && error.message ? error.message : String(error))));
       const check = () => {
         if (!bot.entity || !bot.entity.position) return;
         const position = bot.entity.position;
@@ -72,6 +81,9 @@ function createRtpManager(options = {}) {
       bot.on('spawn', check);
       bot.on('respawn', check);
       bot.on('death', onDeath);
+      bot.on('end', onEnd);
+      bot.on('kicked', onKicked);
+      bot.on('error', onError);
       timer = schedule(() => finish(new Error('RTP timed out; no teleport was confirmed. Check the configured command and server response.')), timeoutMs);
       try {
         bot.chat(command);
