@@ -1,25 +1,37 @@
 # MC Auto Base Finder
 
-A free, local-first Windows desktop application for managing Minecraft Java account profiles and inspecting only world data that a connected client is legitimately sent.
+A local-first Windows desktop application for managing Minecraft Java account profiles and inspecting world data already sent to connected clients.
 
-> **Current status:** The desktop shell, local server-profile storage, single-bot Mineflayer connection, Microsoft device-code sign-in flow, chat, and bounded reconnect recovery are implemented in source. The first discovery scanner and local target registry are implemented in source: it checks spawners, chests, trapped chests, barrels, and shulker boxes within 48 blocks of an online bot, using the Mineflayer client's loaded world representation only. Map visualization, broader base heuristics, and multi-bot support are not implemented yet. CI packaging must pass and the installer still needs a real Windows 11 acceptance test.
+> **Current implementation status:** The Electron/React desktop shell, local account profiles, Microsoft device-code authentication flow, per-account Mineflayer sessions, chat, bounded reconnect recovery, loaded-world target discovery, persistent target registry, heuristic region analysis, coordinate map, and opt-in bounded exploration are implemented in source. Exploration uses a conservative A* planner over loaded blocks, live transition checks, safe-stop conditions, persisted visited cells, and in-process coordination between bot sessions in the same application. The current CI run must pass before the Windows installer can be considered build-verified. A real Minecraft server session and the Windows installer still require end-user acceptance testing.
 
-## Goals
+## Current capabilities
 
-- Windows 11 desktop app with a focused dark interface
-- Local account profiles (never commit credentials, authentication caches, or webhook URLs)
-- Mineflayer connection adapter, starting with one bot
-- Discovery limited to block data already present in the connected client's loaded world
-- Target registry with coordinate de-duplication and local history
-- Notifications and recovery with explicit server-rule compliance
-- Lightweight operation suitable for modest hardware
+- Manage multiple saved Minecraft Java profiles and independent bot sessions.
+- Connect using Mineflayer and Microsoft device-code authentication.
+- Send and receive chat per connected account.
+- Inspect spawners, chests, trapped chests, barrels, and shulker boxes within the configured scan radius, using only the connected client's loaded world.
+- Store and deduplicate discovered targets by server, dimension, and coordinates.
+- Search recorded targets and analyze 48-block regions using explainable heuristic scores.
+- View recorded targets, region markers, bot position, and the current exploration route on an X/Z coordinate map.
+- Optionally start bounded exploration. The planner treats unknown/unloaded blocks as unsafe, checks footing and body clearance, rejects known hazards, validates transitions, limits travel from the starting point, and stops when it cannot find a safe route.
+- Share active exploration reservations and completed cells between bot sessions inside one running application. Reservations expire after 60 seconds.
+
+## Known limitations
+
+- Discovery cannot reveal hidden server data or inspect unloaded chunks.
+- Region scores indicate areas worth reviewing; they do not prove a player base exists.
+- The path planner is deliberately lightweight and conservative. Complex terrain, doors, fluids, entities, and server-side movement restrictions can still prevent progress.
+- Exploration movement has not been validated on a live Minecraft server. Use it only where server rules explicitly permit bots, movement, and discovery.
+- Multi-bot coordination is in-process only. Separate application instances do not share live reservations.
+- The project does not claim that 10–30 bots will run reliably on the target PC. Resource usage must be measured before raising concurrency limits.
+- The Windows installer must still be installed and accepted on a clean Windows 11 environment.
 
 ## Technology
 
 - Electron + React + TypeScript + Vite
-- Node.js main process and a narrowly-scoped preload bridge
-- Mineflayer single-bot connection adapter with bounded reconnect recovery (real-server compatibility still needs testing)
-- Local JSON target persistence (SQLite remains a future option if measured data volume requires it)
+- Node.js main process with context isolation, sandboxing, and a scoped preload bridge
+- Mineflayer for Minecraft Java sessions
+- Local JSON persistence for profiles, discovered targets, and exploration progress
 
 ## Development
 
@@ -39,20 +51,16 @@ Package a Windows installer (run on Windows):
 npm run dist:win
 ```
 
-The installer output is written to `release/`.
-
-## EasyAFK reference and licensing
-
-[EasyAFK](https://github.com/sfh21/EasyAFK) is used as an architectural reference for its Electron + Mineflayer desktop approach, isolated account sessions, per-account lifecycle controls, chat handling, and local-data privacy model. Its repository is MIT-licensed. This project does not claim ownership of EasyAFK code and does not copy its implementation; any future reuse must preserve the original MIT copyright and license notice, and third-party dependency licenses remain separate.
+The installer output is written to `release/`. GitHub Actions produces the `mc-auto-base-finder-windows` artifact when all CI steps pass.
 
 ## Safety and server rules
 
-The application must not bypass anti-cheat, access hidden/unloaded world data, or automate actions prohibited by a server. Discovery may inspect only block data available to the connected client, and only in an environment where the server permits bots and scanning. Do not use this software on a server whose rules prohibit bots, alternate accounts, or scanning.
+The application must not bypass anti-cheat, access hidden/unloaded world data, or automate actions prohibited by a server. Discovery and exploration must only be used where the server permits bot connections, alternate accounts (if used), scanning, and movement. The application must stop rather than guess when world data is unavailable or a route is unsafe.
 
 ## Privacy
 
-Account profiles contain user-defined labels, server host/port, and Minecraft version. Microsoft device-flow tokens are cached locally in a separate per-profile application-data directory; profile removal attempts to delete that cache. The app does not currently add an extra encryption layer to this cache, so treat the Windows user-data folder as sensitive and protect your Windows account. Credentials and tokens must never be committed. Do not share logs containing private server details.
+Account profiles contain user-defined labels, server host/port, and Minecraft version. Microsoft device-flow tokens are cached locally in a separate per-profile application-data directory. The app does not currently add an extra encryption layer to this cache, so treat the Windows user-data folder as sensitive and protect your Windows account. Credentials, tokens, webhook URLs, and private logs must never be committed or shared.
 
 ## Project status
 
-See [TODO.md](TODO.md) for implementation status. A successful CI build is not the same as a locally tested Windows installer or a verified connection to a real server. Reconnect attempts are capped at five with exponential backoff; server kick events pause automatic reconnect.
+See [TODO.md](TODO.md) for source implementation and acceptance-test status. Passing CI is not equivalent to a verified connection to a real server or a successful Windows 11 acceptance test.
