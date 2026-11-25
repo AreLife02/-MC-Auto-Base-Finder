@@ -1,14 +1,14 @@
 # Development roadmap
 
-Status labels: `[x]` implemented in source, `[ ]` not implemented, `[~]` partial / needs verification.
+Status labels: `[x]` implemented in source, `[ ]` not implemented, `[~]` partial / needs verification. A source checkbox is not a claim that a feature has passed runtime testing.
 
 ## Phase 1 — Desktop foundation
-- [x] Create MIT-licensed project structure
+- [x] MIT-licensed project structure
 - [x] Electron main process with context isolation, sandbox, and preload bridge
 - [x] React + TypeScript desktop UI and navigation
 - [x] Dashboard with honest pending/ready states
 - [x] Local account profile add/list/remove (no credentials or tokens)
-- [ ] Run dependency install, typecheck, tests, and Windows package on a Windows runner
+- [ ] Verify dependency installation, typecheck, tests, and Windows package in CI
 - [ ] Verify first installer on the user's Windows 11 PC
 
 ## Phase 2 — Account and bot management
