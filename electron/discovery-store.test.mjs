@@ -210,8 +210,12 @@ describe('persistent discovery target store', () => {
     const file = join(directory, 'targets.json');
     const store = createTargetStore(file);
     const firstWrite = store.upsert([sample({ x: 10 })]);
-    const staleWrite = store.upsertWithChanges([sample({ x: 99 })], { isCurrent: () => false });
+    let validityChecks = 0;
+    const staleWrite = store.upsertWithChanges([sample({ x: 99 })], {
+      isCurrent: () => ++validityChecks < 3
+    });
     const [, staleResult] = await Promise.all([firstWrite, staleWrite]);
+    expect(validityChecks).toBe(3);
     expect(staleResult).toMatchObject({ cancelled: true, newlyAdded: [] });
     expect((await store.read()).map(target => target.x)).toEqual([10]);
   });
