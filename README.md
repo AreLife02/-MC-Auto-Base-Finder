@@ -2,7 +2,7 @@
 
 A free, local-first Windows desktop application for managing Minecraft Java account profiles and inspecting only world data that a connected client is legitimately sent.
 
-> **Current status:** Phase 1 desktop foundation is present in the repository: Electron shell, React/TypeScript interface, navigation, dashboard, and local server-profile storage. The Minecraft connection adapter, live bot controls, discovery scanner, and target registry are not implemented yet. The Windows CI workflow is being added; do not treat source presence as proof that an installer has been tested.
+> **Current status:** The desktop shell, local server-profile storage, single-bot Mineflayer connection, Microsoft device-code sign-in flow, chat, and bounded reconnect recovery are implemented in source. Discovery scanning, target storage, map visualization, and multi-bot support are not implemented yet. CI packaging must pass and the installer still needs a real Windows 11 acceptance test.
 
 ## Goals
 
@@ -18,7 +18,7 @@ A free, local-first Windows desktop application for managing Minecraft Java acco
 
 - Electron + React + TypeScript + Vite
 - Node.js main process and a narrowly-scoped preload bridge
-- Mineflayer (planned connection adapter; protocol compatibility must be verified before enabling)
+- Mineflayer single-bot connection adapter with bounded reconnect recovery (real-server compatibility still needs testing)
 - SQLite (planned persistence for discoveries and history)
 
 ## Development
@@ -55,4 +55,4 @@ Account profiles contain user-defined labels, server host/port, and Minecraft ve
 
 ## Project status
 
-See [TODO.md](TODO.md) for implementation status. A successful CI build is not the same as a locally tested Windows installer or a verified connection to a real server.
+See [TODO.md](TODO.md) for implementation status. A successful CI build is not the same as a locally tested Windows installer or a verified connection to a real server. Reconnect attempts are capped at five with exponential backoff; server kick events pause automatic reconnect.
