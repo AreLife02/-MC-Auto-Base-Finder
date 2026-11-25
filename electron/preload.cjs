@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('mcFinder', {
   addAccount: input => ipcRenderer.invoke('accounts:add', input),
   removeAccount: id => ipcRenderer.invoke('accounts:remove', id),
   setRtpCommand: (id, command) => ipcRenderer.invoke('accounts:set-rtp-command', id, command),
+  setDiscordWebhook: (id, webhook) => ipcRenderer.invoke('accounts:set-discord-webhook', id, webhook),
   startBot: id => ipcRenderer.invoke('bot:start', id),
   stopBot: id => ipcRenderer.invoke('bot:stop', id),
   sendChat: (id, message) => ipcRenderer.invoke('bot:send', id, message),
