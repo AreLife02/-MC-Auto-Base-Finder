@@ -6,7 +6,7 @@ const mineflayer = require('mineflayer');
 const { targetKey, scanLoadedTargets } = require('./discovery.cjs');
 const { createTargetStore } = require('./discovery-store.cjs');
 const { analyzeRegions } = require('./region-analysis.cjs');
-const { chooseExplorationRoute, findPath } = require('./exploration.cjs');
+const { chooseExplorationRoute, findPath, isSafeStand } = require('./exploration.cjs');
 const { createExplorationStore } = require('./exploration-store.cjs');
 
 const isDev = !app.isPackaged;
@@ -172,6 +172,10 @@ async function startExploration(accountId, options = {}) {
       return;
     }
     const current = bot.entity.position;
+    if (!isSafeStand((x, y, z) => readLoadedBlock(bot, x, y, z), Math.floor(current.x), Math.floor(current.y), Math.floor(current.z))) {
+      stopExploration(accountId, 'Current position is no longer safe; movement stopped');
+      return;
+    }
     if ((bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown') !== dimensionKey) {
       stopExploration(accountId, 'Dimension changed; exploration stopped safely');
       return;
@@ -189,6 +193,14 @@ async function startExploration(accountId, options = {}) {
     }
 
     const next = task.route[task.routeIndex];
+    if (!isSafeStand((x, y, z) => readLoadedBlock(bot, x, y, z), next.x, next.y, next.z)) {
+      stopControls(bot);
+      task.route = null;
+      task.goal = null;
+      task.cellKey = null;
+      if (!planNext()) return;
+      return;
+    }
     const dx = next.x + 0.5 - current.x;
     const dz = next.z + 0.5 - current.z;
     const dy = Math.abs(next.y - current.y);
