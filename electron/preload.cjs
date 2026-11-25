@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('mcFinder', {
   getTargets: () => ipcRenderer.invoke('targets:list'),
   searchTargets: filters => ipcRenderer.invoke('targets:search', filters),
   getRegions: () => ipcRenderer.invoke('regions:list'),
+  startExploration: (id, options) => ipcRenderer.invoke('exploration:start', id, options),
+  stopExploration: id => ipcRenderer.invoke('exploration:stop', id),
   startDiscovery: id => ipcRenderer.invoke('discovery:start', id),
   stopDiscovery: id => ipcRenderer.invoke('discovery:stop', id),
   openMicrosoftLink: () => ipcRenderer.invoke('auth:open-microsoft'),
