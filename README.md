@@ -14,7 +14,8 @@ A local-first Windows desktop application for managing Minecraft Java account pr
 - Store and deduplicate discovered targets by server, dimension, and coordinates.
 - Search recorded targets and analyze 48-block regions using explainable heuristic scores with visible point-by-point reasons.
 - Share server-scoped discovery results across bot profiles and paginate the target table to keep large result sets manageable.
-- View recorded targets, region markers, bot position, and the current exploration route on an X/Z coordinate map.
+- View recorded targets, region markers, bot position, and the current exploration route on an X/Z coordinate map from both Discovery and the standalone Map page.
+- Review ranked, explainable suspicious regions in the Base Finder page, and see live target/region counts plus recent activity on the dashboard.
 - Configure a server-specific RTP slash command per saved profile. RTP is sent once, confirmed through an observed position/dimension change, and followed by a wait for the new area to load before discovery starts.
 - Review persistent local notifications and activity history for bot status changes, newly discovered targets, discovery failures, exploration stops, and RTP outcomes. Sensitive-looking values are redacted before events are saved.
 - Optionally send those events to a per-profile Discord webhook. Webhook URLs are encrypted with Electron safeStorage on supported Windows installations, are not exposed to the renderer, and outgoing Discord mentions are disabled.
