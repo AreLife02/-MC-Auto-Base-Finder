@@ -11,6 +11,7 @@ export default function Discovery({ accounts }: Props) {
   const [detail, setDetail] = useState('Connect a bot before starting discovery.');
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     window.mcFinder.getTargets().then(setTargets).catch(error => setDetail(String(error)));
@@ -49,7 +50,8 @@ export default function Discovery({ accounts }: Props) {
   const visibleTargets = useMemo(() => targets
     .filter(target => !selected || target.accountId === selected.id)
     .filter(target => filter === 'all' || target.type === filter)
-    .sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)), [targets, selected, filter]);
+    .filter(target => !search || [target.block, target.server, target.dimension, target.type, target.x, target.y, target.z].some(value => String(value).toLocaleLowerCase().includes(search.toLocaleLowerCase())))
+    .sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)), [targets, selected, filter, search]);
 
   async function start() {
     if (!selectedId || !selected || selected.status !== 'online') return;
@@ -87,7 +89,7 @@ export default function Discovery({ accounts }: Props) {
         <button className="primary-button" disabled={!selected || selected.status !== 'online' || busy} onClick={start}>{busy ? 'Starting…' : 'Start discovery'}</button>}
     </div>
     <div className="panel discovery-results">
-      <div className="panel-head"><div><h3>Discovered targets</h3><p>{visibleTargets.length} shown · saved locally on this PC</p></div><select className="discovery-filter" value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All types</option><option value="spawner">Spawners</option><option value="container">Chests & barrels</option><option value="shulker">Shulker boxes</option></select></div>
+      <div className="panel-head"><div><h3>Discovered targets</h3><p>{visibleTargets.length} shown · saved locally on this PC</p></div><input className="discovery-search" type="search" placeholder="Search block, coordinates, server…" value={search} onChange={event => setSearch(event.target.value)} /><select className="discovery-filter" value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All types</option><option value="spawner">Spawners</option><option value="container">Chests & barrels</option><option value="shulker">Shulker boxes</option></select></div>
       {visibleTargets.length === 0 ? <div className="empty-state"><div className="empty-icon">⌖</div><h3>No targets recorded</h3><p>Connect an allowed bot, then start discovery. Only currently client-loaded blocks are inspected.</p></div> :
         <div className="target-table-wrap"><table className="target-table"><thead><tr><th>TYPE</th><th>BLOCK</th><th>COORDINATES</th><th>DIMENSION</th><th>LAST SEEN</th></tr></thead><tbody>
           {visibleTargets.map(target => <tr key={[target.server, target.dimension, target.x, target.y, target.z].join(':')}><td><span className={'target-type ' + target.type}>{target.type}</span></td><td>{target.block.replaceAll('_', ' ')}</td><td className="target-coords">{target.x}, {target.y}, {target.z}</td><td>{target.dimension.replace('minecraft:', '')}</td><td>{new Date(target.lastSeen).toLocaleString()}</td></tr>)}
