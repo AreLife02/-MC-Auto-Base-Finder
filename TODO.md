@@ -1,45 +1,71 @@
 # Development roadmap
 
-Status labels: `[x]` implemented in source, `[ ]` not implemented, `[~]` partial / needs verification. A source checkbox is not a claim that a feature has passed runtime testing.
+Status labels: `[x]` implemented in source, `[~]` implemented but still needs integration/runtime verification or further hardening, `[ ]` not implemented.
+
+A source checkbox is not a claim that a feature has passed live Minecraft or end-user acceptance testing.
 
 ## Phase 1 — Desktop foundation
-- [x] MIT-licensed project structure
-- [x] Electron main process with context isolation, sandbox, and preload bridge
+- [x] Electron main process with context isolation, sandbox, and scoped preload bridge
 - [x] React + TypeScript desktop UI and navigation
-- [x] Dashboard with honest pending/ready states
-- [x] Local account profile add/list/remove (no credentials or tokens)
-- [~] CI dependency installation, typecheck, tests, and Windows package (latest run must be checked)
-- [ ] Verify first installer on the user's Windows 11 PC
+- [x] Dashboard and local account profile management
+- [x] Local persistence for account profiles
+- [~] CI dependency installation, typecheck, automated tests, renderer build, and Windows NSIS packaging (must be green on the latest commit)
+- [ ] Install and verify the Windows installer on a clean Windows 11 environment
 
 ## Phase 2 — Account and bot management
-- [~] Mineflayer connection adapter for one bot (implemented in source; exact-server integration test pending)
-- [~] Connection lifecycle and safe shutdown (implemented in source; runtime verification pending)
-- [~] Per-account chat and command input (implemented in source; runtime verification pending)
-- [~] Microsoft device-code authentication with tokens cached under local app data; credentials stay out of renderer
-- [x] Reconnect policy with bounded exponential backoff (5 attempts; server kicks pause retries)
+- [~] Multiple saved profiles and independent Mineflayer session lifecycle
+- [~] Microsoft device-code authentication with per-profile local token cache
+- [~] Per-account chat and command input
+- [x] Bounded reconnect policy with exponential backoff (maximum five attempts; server kicks pause retries)
+- [~] Safe shutdown and cleanup across disconnect, stop, and app close (requires runtime soak testing)
 
-## Phase 3 — Permitted discovery
-- [ ] Confirm target server rules permit bot connections and block scanning before enabling
-- [x] Inspect target blocks through the connected client's loaded-world representation (no movement or chunk requests)
-- [~] Unit tests for target classification and loaded-world scan adapter (local test-world integration still pending)
-- [~] Local JSON target store and coordinate de-duplication (SQLite migration only if justified)
-- [x] Single-bot periodic discovery task; no movement/pathfinding (48-block radius, 8-second interval)
+## Phase 3 — Permitted discovery and data
+- [x] Inspect only blocks already present in the connected client's loaded-world representation
+- [x] Detect spawners, chests, trapped chests, barrels, and shulker boxes
+- [x] Periodic discovery scan with a bounded radius
+- [x] Local target registry with coordinate deduplication and first/last-seen tracking
+- [x] Search and filter recorded targets
+- [~] Automated coverage for classification, loaded-world scanning, storage, and deduplication (local test-world integration remains outstanding)
 
-## Phase 4 — Visualization and notifications
-- [ ] Evaluate Prismarine Viewer compatibility and resource cost
-- [ ] Render only known client-side positions
-- [ ] Target list, coordinates, distance, and filters
-- [ ] In-app notifications and optional Discord webhook
-- [ ] History and recovery events
+## Phase 4 — Region analysis and map
+- [x] Group targets into server- and dimension-scoped horizontal regions
+- [x] Explainable heuristic region scores and category counts
+- [x] Coordinate map for recorded targets, regions, bot position, and current route
+- [~] Large-world map performance and visual usability under realistic data volumes
 
-## Phase 5 — Scale and release
-- [ ] Measure 1, 2, 5, and 10 bot resource use before raising limits
-- [ ] Add concurrency limits and per-bot resource monitoring
-- [ ] Windows installer and signed/unsigned release notes
-- [ ] User acceptance test on Windows 11 with modest hardware
+## Phase 5 — Bounded automatic exploration
+- [x] Opt-in exploration control
+- [x] A* route planning over loaded blocks only
+- [x] Safe footing, body clearance, known hazard, fluid, and unloaded-block checks
+- [x] Transition validation and live recheck before movement controls
+- [x] Configurable bounded radius and safe stop conditions
+- [x] Stuck detection and route recalculation
+- [x] Persist completed exploration cells by server and dimension
+- [~] Movement compatibility on real server terrain and under actual server movement rules
+- [~] Long-duration stability and safe-stop behavior under disconnects and dimension changes
+
+## Phase 6 — Multi-bot coordination
+- [x] Multiple bot sessions in one application
+- [x] Shared in-process active-cell reservations
+- [x] Reservation renewal and 60-second expiry
+- [x] Share completed cells between active bot sessions
+- [ ] Distributed coordination between separate application instances
+- [ ] Reassign work after disconnects with a persistent cross-session scheduler
+- [ ] Measure resource use at 1, 2, 5, and 10 bots before considering higher limits
+- [ ] Validate whether 10–30 bots are feasible on target hardware; do not assume they are
+
+## Phase 7 — Release and acceptance
+- [~] Windows x64 NSIS installer workflow and artifact upload
+- [ ] Verify installer startup, upgrade behavior, and persisted data on Windows 11
+- [ ] Verify Minecraft 1.21.11 connection/authentication against an allowed test server
+- [ ] Verify discovery and exploration only on a server that explicitly permits them
+- [ ] Measure CPU and memory during extended single- and multi-bot sessions
+- [ ] Document known limitations and release notes for the first user-tested build
 
 ## Safety invariants
 - Never access hidden or unloaded chunks.
 - Never bypass anti-cheat or server protections.
-- Never enable scanning on a server that prohibits bots or scanning.
+- Never scan or move bots on a server that prohibits those actions.
+- Never mark an incomplete or interrupted exploration route as completed.
 - Never commit credentials, auth caches, webhook URLs, or private logs.
+- Treat heuristic region scores as leads, not proof of a player base.
