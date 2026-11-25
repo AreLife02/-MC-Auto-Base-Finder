@@ -69,4 +69,23 @@ describe('serialized account persistence', () => {
     const store = createAccountStore(file);
     await expect(store.read()).rejects.toThrow('corrupted');
   });
+  it('flush waits for an in-flight account update to finish', async () => {
+    const { file } = await temporaryStore();
+    const store = createAccountStore(file);
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    const update = store.update(async accounts => {
+      await gate;
+      return [...accounts, { id: 'pending', name: 'Pending profile' }];
+    });
+    let flushed = false;
+    const flush = store.flush().then(() => { flushed = true; });
+    await Promise.resolve();
+    expect(flushed).toBe(false);
+    release();
+    await Promise.all([update, flush]);
+    expect(flushed).toBe(true);
+    expect((await store.read()).map(account => account.id)).toEqual(['pending']);
+  });
+
 });
