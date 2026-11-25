@@ -63,7 +63,6 @@ describe('suspicious region analysis', () => {
     const regions = analyzeRegions([null, {}, target('spawner', 1, 1)], { cellSize: 1 });
     expect(regions).toHaveLength(1);
   });
-});
 
   it('does not inflate region scores from duplicate coordinates or malformed records', () => {
     const duplicate = target('spawner', 10, 10, { lastSeen: '2026-11-25T10:00:00.000Z' });
@@ -79,3 +78,4 @@ describe('suspicious region analysis', () => {
     expect(region.counts).toEqual({ spawner: 1, shulker: 1, container: 0 });
     expect(region.score).toBe(60);
   });
+});
