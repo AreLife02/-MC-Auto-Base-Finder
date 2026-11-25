@@ -33,11 +33,28 @@ export default function Discovery({ accounts }: Props) {
   }, [accounts, selectedId]);
 
   useEffect(() => {
+    if (!selectedId) return;
+    let active = true;
     setBotPosition(null);
     setBotDimension('');
     setExplorationGoal(null);
     setRoutePoints([]);
     setVisitedCells(0);
+    setExplorationStatus('stopped');
+    setExplorationDetail('Loading exploration status…');
+    window.mcFinder.getExplorationState(selectedId).then(snapshot => {
+      if (!active) return;
+      setExplorationStatus(snapshot.explorationStatus);
+      setExplorationDetail(snapshot.detail);
+      setBotPosition(snapshot.position);
+      setExplorationGoal(snapshot.goal);
+      setVisitedCells(snapshot.visitedCells);
+      setRoutePoints(snapshot.route);
+      setBotDimension(snapshot.dimension || '');
+    }).catch(error => {
+      if (active) setExplorationDetail(error instanceof Error ? error.message : String(error));
+    });
+    return () => { active = false; };
   }, [selectedId]);
 
   useEffect(() => window.mcFinder.onBotEvent(event => {
@@ -111,9 +128,13 @@ export default function Discovery({ accounts }: Props) {
     if (!window.confirm('The bot will scan nearby blocks and walk up to 128 blocks from its starting point. It only plans routes through already loaded, walkable blocks and stops when no safe route is available. This also starts automatic target discovery if it is not already running. Use only on servers where bot clients, movement, and block discovery are permitted. Start?')) return;
     setBusy(true);
     try {
-      await window.mcFinder.startExploration(selectedId, { radius: 8, maxDistance: 128 });
-      setExplorationStatus('moving');
-      setExplorationDetail('Planning a safe route through loaded terrain.');
+      const result = await window.mcFinder.startExploration(selectedId, { radius: 8, maxDistance: 128 });
+      if (result.started) {
+        setExplorationStatus('moving');
+        setExplorationDetail('Planning a safe route through loaded terrain.');
+      } else {
+        setExplorationStatus('stopped');
+      }
     } catch (error) {
       setExplorationStatus('stopped');
       setExplorationDetail(error instanceof Error ? error.message : String(error));
@@ -183,8 +204,8 @@ export default function Discovery({ accounts }: Props) {
     <div className="panel discovery-results">
       <div className="panel-head"><div><h3>Potentially interesting regions</h3><p>Heuristic score from nearby discovered targets; not proof of a player base</p></div><span className="subtle-tag">{visibleRegions.length} regions</span></div>
       {visibleRegions.length === 0 ? <div className="empty-state"><p>Region analysis will appear after targets are discovered.</p></div> :
-        <div className="target-table-wrap"><table className="target-table"><thead><tr><th>INTEREST</th><th>SCORE</th><th>COORDINATES</th><th>SPAWNERS</th><th>SHULKERS</th><th>CONTAINERS</th></tr></thead><tbody>
-          {visibleRegions.slice(0, 100).map(region => <tr key={region.id}><td><span className={'target-type ' + region.level}>{region.level.replace('-', ' ')}</span></td><td className="target-coords">{region.score}/100</td><td className="target-coords">{region.x}, {region.y}, {region.z}</td><td>{region.counts.spawner}</td><td>{region.counts.shulker}</td><td>{region.counts.container}</td></tr>)}
+        <div className="target-table-wrap"><table className="target-table"><thead><tr><th>INTEREST</th><th>SCORE</th><th>SERVER</th><th>DIMENSION</th><th>COORDINATES</th><th>SPAWNERS</th><th>SHULKERS</th><th>CONTAINERS</th></tr></thead><tbody>
+          {visibleRegions.slice(0, 100).map(region => <tr key={region.id}><td><span className={'target-type ' + region.level}>{region.level.replace('-', ' ')}</span></td><td className="target-coords">{region.score}/100</td><td>{region.server}</td><td>{region.dimension.replace('minecraft:', '')}</td><td className="target-coords">{region.x}, {region.y}, {region.z}</td><td>{region.counts.spawner}</td><td>{region.counts.shulker}</td><td>{region.counts.container}</td></tr>)}
         </tbody></table></div>}
     </div>
     <div className="notice"><strong>Important:</strong> This first scanner does not locate complete bases. It records known spawners, chests, barrels, and shulker boxes within 48 blocks of the bot, using only the client's loaded world data. Use it only where server rules permit discovery.</div>
