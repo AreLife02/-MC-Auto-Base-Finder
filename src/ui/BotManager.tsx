@@ -61,7 +61,7 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
   }
 
   return <section>
-    <div className="page-heading"><div><div className="eyebrow">LIVE CONNECTIONS</div><h1>Bot manager</h1><p>Start and stop one Minecraft client, inspect its connection state, and use its chat.</p></div><span className="subtle-tag">SINGLE BOT MODE</span></div>
+    <div className="page-heading"><div><div className="eyebrow">LIVE CONNECTIONS</div><h1>Bot manager</h1><p>Manage independent Minecraft client sessions, inspect each connection state, and use per-bot chat.</p></div><span className="subtle-tag">MULTI-SESSION</span></div>
     {error && <div className="error-banner">{error}</div>}
     {accounts.length === 0 ? <div className="panel empty-state"><div className="empty-icon">◈</div><h3>No saved profiles</h3><p>Add a Minecraft server profile before starting a bot.</p><button className="secondary-button" onClick={onGoAccounts}>Open accounts</button></div> :
       <div className="bot-layout">
@@ -74,7 +74,7 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
                 <button className="mini-button start" disabled={busyId === account.id} onClick={e => { e.stopPropagation(); start(account.id); }}>{busyId === account.id ? '…' : 'Start'}</button>}
             </div>
           </div>)}
-          <div className="bot-safety-note">Only connect to servers that explicitly permit bot clients. Scanning and discovery remain separate, disabled features.</div>
+          <div className="bot-safety-note">Only connect to servers that explicitly permit bot clients. Discovery and movement are separate controls; they stay off until you start them.</div>
         </div>
         <div className="panel chat-panel"><div className="panel-head"><div><h3>{selected ? selected.name : 'Bot chat'}</h3><p>{selected ? selected.host + ':' + selected.port : 'Select a client'}</p></div><span className={'connection-badge ' + (selected?.status || 'offline')}>● {selected?.status || 'offline'}</span></div>
           <div className="chat-log">{messages.length === 0 ? <div className="chat-empty"><span>⌁</span><strong>No chat activity</strong><small>Start a client to see server messages here.</small></div> : messages.map((message, index) => <div key={message.at + index} className={'chat-message ' + message.direction}><time>{new Date(message.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time><p>{message.message}</p></div>)}</div>
