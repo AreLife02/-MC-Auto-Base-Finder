@@ -6,7 +6,7 @@ function validateDiscordWebhookUrl(value) {
   catch { throw new Error('Enter a valid Discord webhook URL.'); }
   if (url.protocol !== 'https:' || !ALLOWED_HOSTS.has(url.hostname.toLowerCase()) ||
       !/^\/api\/webhooks\/\d+\/[A-Za-z0-9._-]+\/?$/.test(url.pathname) ||
-      url.search || url.hash || url.username || url.password) {
+      url.search || url.hash || url.username || url.password || url.port) {
     throw new Error('Webhook must be an HTTPS Discord webhook URL.');
   }
   return url.toString();
