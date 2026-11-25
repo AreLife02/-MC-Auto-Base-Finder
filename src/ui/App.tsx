@@ -171,7 +171,7 @@ function Settings({ accounts, onRefresh }: { accounts: AccountProfile[]; onRefre
       {message && <div className={message.includes('saved') ? 'notice' : 'error-banner'}>{message}</div>}
     </form>
     <form className="panel" onSubmit={saveWebhook}>
-      <div className="panel-head"><div><h3>Discord notifications</h3><p>Optional delivery of bot, discovery, and RTP events.</p></div><span className="subtle-tag">{selected?.discordWebhookConfigured ? 'CONFIGURED' : 'NOT CONFIGURED'}</span></div>
+      <div className="panel-head"><div><h3>Discord notifications</h3><p>Optional delivery of bot, discovery, and repeated RTP events.</p></div><span className="subtle-tag">{selected?.discordWebhookConfigured ? 'CONFIGURED' : 'NOT CONFIGURED'}</span></div>
       {accounts.length === 0 ? <div className="empty-state"><p>Add a server profile before configuring Discord notifications.</p></div> : <>
         <label>Webhook URL<input type="password" autoComplete="off" maxLength={300} placeholder={selected?.discordWebhookConfigured ? 'Saved securely — enter a new URL to replace' : 'https://discord.com/api/webhooks/...'} value={webhookUrl} onChange={event => setWebhookUrl(event.target.value)} /></label>
         <p className="form-note">Webhook URLs are encrypted with Windows secure storage and are never returned to the renderer or written to event logs. Leave the field empty and save to remove an existing webhook. Discord delivery is optional; in-app history works without it.</p>
