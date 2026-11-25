@@ -101,3 +101,42 @@ describe('configurable RTP manager', () => {
     expect(manager.cancelAccount('a')).toBe(false);
   });
 });
+
+  it('releases the account lock even if a listener cleanup throws, allowing a fresh request', async () => {
+    const manager = createRtpManager();
+    const bot = fakeBot();
+    const originalRemove = bot.removeListener.bind(bot);
+    bot.removeListener = (event, listener) => {
+      if (event === 'move') throw new Error('listener already detached');
+      return originalRemove(event, listener);
+    };
+    const first = manager.start('a', bot, '/rtp');
+    const assertion = expect(first).rejects.toThrow('cancelled');
+    expect(manager.cancelAccount('a')).toBe(true);
+    await assertion;
+    expect(manager.has('a')).toBe(false);
+
+    bot.removeListener = originalRemove;
+    const second = manager.start('a', bot, '/rtp');
+    expect(manager.has('a')).toBe(true);
+    expect(manager.cancelAccount('a')).toBe(true);
+    await expect(second).rejects.toThrow('cancelled');
+    expect(manager.has('a')).toBe(false);
+  });
+
+  it('cleans up partial listener registration when bot setup throws', async () => {
+    const manager = createRtpManager();
+    const bot = fakeBot();
+    const originalOn = bot.on.bind(bot);
+    let registrations = 0;
+    bot.on = (event, listener) => {
+      registrations += 1;
+      if (registrations === 4) throw new Error('listener registration failed');
+      return originalOn(event, listener);
+    };
+    await expect(manager.start('a', bot, '/rtp')).rejects.toThrow('Unable to initialize RTP request');
+    expect(manager.has('a')).toBe(false);
+    expect(bot.listenerCount('move')).toBe(0);
+    expect(bot.listenerCount('spawn')).toBe(0);
+    expect(bot.listenerCount('respawn')).toBe(0);
+  });
