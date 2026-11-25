@@ -82,4 +82,17 @@ describe('persistent exploration progress', () => {
     await writeFile(file + '.bak', '{}', 'utf8');
     await expect(createExplorationStore(file).read()).rejects.toThrow('backup');
   });
+  it('recovers from throwing malformed progress fields and keeps accepting writes', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-malformed-progress-'));
+    directories.push(directory);
+    const file = join(directory, 'progress.json');
+    await writeFile(file, JSON.stringify([record('1,2', { server: { toString: null } })]), 'utf8');
+    await writeFile(file + '.bak', JSON.stringify([record('7,8')]), 'utf8');
+    const store = createExplorationStore(file);
+    expect(await store.getVisited('play.example:25565', 'minecraft:overworld')).toEqual(new Set(['7,8']));
+    await store.markVisited('play.example:25565', 'minecraft:overworld', '9,10');
+    expect(await store.getVisited('play.example:25565', 'minecraft:overworld')).toEqual(new Set(['7,8', '9,10']));
+    expect(JSON.parse(await readFile(file + '.bak', 'utf8')).map(item => item.cellKey)).toEqual(['7,8']);
+  });
+
 });
