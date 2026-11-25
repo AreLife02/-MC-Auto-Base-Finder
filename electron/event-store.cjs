@@ -3,7 +3,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
 const LEVELS = new Set(['info', 'success', 'warning', 'error']);
-const EVENT_TYPES = new Set(['bot-status', 'target-found', 'rtp', 'discovery-error', 'exploration', 'app-error']);
+const EVENT_TYPES = new Set(['bot-status', 'target-found', 'region-alert', 'rtp', 'discovery-error', 'exploration', 'app-error']);
 const MAX_EVENTS = 5000;
 
 function cleanText(value, maxLength = 500) {
