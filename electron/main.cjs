@@ -12,10 +12,12 @@ const { createExplorationCoordinator } = require('./exploration-coordinator.cjs'
 const { createAccountStore } = require('./account-store.cjs');
 const { shutdownSessions } = require('./session-shutdown.cjs');
 const { createSessionLifecycle } = require('./session-lifecycle.cjs');
+const { createRtpManager, validateRtpCommand } = require('./rtp-manager.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
 const sessionLifecycle = createSessionLifecycle();
+const rtpManager = createRtpManager();
 const sessions = new Map();
 const accountStatuses = new Map();
 const chatHistory = new Map();
@@ -163,6 +165,44 @@ function readLoadedBlock(bot, x, y, z) {
     return bot.blockAt(position);
   } catch {
     return null;
+  }
+}
+
+async function waitForLoadedArea(bot, timeoutMs = 12000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (!bot.entity || !bot.entity.position || typeof bot.blockAt !== 'function') throw new Error('Bot disconnected before the new area loaded.');
+    const position = bot.entity.position;
+    const vector = bot.entity.position.constructor;
+    const feet = bot.blockAt(new vector(Math.floor(position.x), Math.floor(position.y), Math.floor(position.z)));
+    const floor = bot.blockAt(new vector(Math.floor(position.x), Math.floor(position.y) - 1, Math.floor(position.z)));
+    if (feet && floor) return true;
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  throw new Error('Teleport was detected, but the new area did not load in time.');
+}
+
+async function startRtpDiscovery(accountId) {
+  const session = sessions.get(accountId);
+  if (!session || session.status !== 'online' || !session.bot.entity) throw new Error('Connect this bot and wait until it is online before requesting RTP.');
+  const accounts = await readAccounts();
+  const account = accounts.find(item => item.id === accountId);
+  if (!account) throw new Error('Saved server profile was not found.');
+  const command = validateRtpCommand(account.rtpCommand);
+  emitBotEvent(accountId, 'rtp-status', { rtpStatus: 'waiting', detail: 'Sending the configured server command and waiting for teleport confirmation.' });
+  try {
+    const result = await rtpManager.start(accountId, session.bot, command);
+    await waitForLoadedArea(session.bot);
+    if (sessions.get(accountId) !== session || session.status !== 'online') throw new Error('Bot disconnected after teleport.');
+    await startDiscovery(accountId);
+    emitBotEvent(accountId, 'rtp-status', {
+      rtpStatus: 'success',
+      detail: `Teleport confirmed at ${Math.floor(result.position.x)}, ${Math.floor(result.position.y)}, ${Math.floor(result.position.z)}. Discovery is running.`
+    });
+    return { started: true, position: result.position, dimension: result.dimension };
+  } catch (error) {
+    emitBotEvent(accountId, 'rtp-status', { rtpStatus: 'error', detail: error.message || String(error) });
+    throw error;
   }
 }
 
@@ -473,6 +513,7 @@ async function startBot(accountId) {
     setAccountStatus(accountId, 'error', error.message || String(error));
   });
   bot.on('end', () => {
+    rtpManager.cancelAccount(accountId);
     stopDiscovery(accountId, 'Bot disconnected; discovery paused');
     stopExploration(accountId, 'Bot disconnected; exploration paused');
     if (sessions.get(accountId) !== session) return;
@@ -492,6 +533,7 @@ async function startBot(accountId) {
 }
 
 async function stopBot(accountId) {
+  rtpManager.cancelAccount(accountId);
   stopExploration(accountId, 'Stopped by user');
   stopDiscovery(accountId, 'Stopped by user');
   clearReconnect(accountId, true);
@@ -530,6 +572,22 @@ function registerIpc() {
     await accountStore.update(accounts => [...accounts, account]);
     return account;
   });
+  ipcMain.handle('accounts:set-rtp-command', async (_event, id, rawCommand) => {
+    const accountId = String(id || '');
+    const command = String(rawCommand || '').trim();
+    if (command) validateRtpCommand(command);
+    const updated = await accountStore.update(accounts => {
+      let found = false;
+      const next = accounts.map(account => {
+        if (account.id !== accountId) return account;
+        found = true;
+        return { ...account, rtpCommand: command };
+      });
+      if (!found) throw new Error('Saved server profile was not found.');
+      return next;
+    });
+    return updated.find(account => account.id === accountId);
+  });
   ipcMain.handle('accounts:remove', async (_event, id) => {
     await stopBot(id);
     await accountStore.update(accounts => accounts.filter(account => account.id !== id));
@@ -544,6 +602,7 @@ function registerIpc() {
   ipcMain.handle('exploration:start', (_event, id, options) => startExploration(id, options));
   ipcMain.handle('exploration:state', (_event, id) => getExplorationSnapshot(id));
   ipcMain.handle('exploration:stop', (_event, id) => { stopExploration(id, 'Stopped by user'); return true; });
+  ipcMain.handle('rtp:start-discovery', (_event, id) => startRtpDiscovery(id));
   ipcMain.handle('discovery:start', (_event, id) => startDiscovery(id));
   ipcMain.handle('discovery:stop', (_event, id) => { stopDiscovery(id, 'Stopped by user'); return true; });
   ipcMain.handle('bot:start', (_event, id) => startBot(id));
@@ -604,6 +663,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', event => {
   if (!sessionLifecycle.beginShutdown()) return;
+  rtpManager.cancelAll();
   for (const accountId of reconnectTimers.keys()) clearReconnect(accountId, true);
   for (const accountId of discoveryTimers.keys()) stopDiscovery(accountId, 'Application closing');
   for (const accountId of explorationTasks.keys()) stopExploration(accountId, 'Application closing');
