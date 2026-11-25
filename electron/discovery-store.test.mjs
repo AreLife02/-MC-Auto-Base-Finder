@@ -26,11 +26,19 @@ describe('discovery store normalization and merging', () => {
     expect(normalizeTarget(sample({ x: Infinity }))).toBeNull();
   });
 
-  it('uses server, dimension and coordinates as the unique identity', () => {
-    const target = sample();
-    expect(targetKey(target)).toBe(targetKey({ ...target }));
+  it('uses a case-normalized server, dimension and coordinates as the unique identity', () => {
+    const target = sample({ server: 'Play.Example:25565' });
+    expect(targetKey(target)).toBe(targetKey({ ...target, server: 'play.example:25565' }));
     expect(targetKey(target)).not.toBe(targetKey({ ...target, dimension: 'minecraft:the_nether' }));
     expect(targetKey(target)).not.toBe(targetKey({ ...target, server: 'other.example:25565' }));
+  });
+
+  it('normalizes legacy server host casing when reading and merging records', () => {
+    const [normalized] = mergeTargets([], [sample({ server: 'Play.Example.COM:25565' })]);
+    expect(normalized.server).toBe('play.example.com:25565');
+    const merged = mergeTargets([sample({ server: 'Play.Example.COM:25565' })], [sample({ server: 'play.example.com:25565', type: 'shulker', block: 'purple_shulker_box' })]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].type).toBe('shulker');
   });
 
   it('persists a changed target block type at the same coordinate', () => {
