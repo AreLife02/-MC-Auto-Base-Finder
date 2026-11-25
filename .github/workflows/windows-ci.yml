@@ -11,9 +11,10 @@ permissions:
   contents: read
 
 jobs:
-  verify-and-package:
-    runs-on: windows-latest
-    timeout-minutes: 30
+  verify:
+    name: Type-check, tests, and renderer build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -22,6 +23,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
@@ -35,7 +37,25 @@ jobs:
       - name: Build renderer
         run: npm run build
 
-      - name: Package Windows installer
+  package-windows:
+    name: Build Windows NSIS installer
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build Windows installer
         run: npm run dist:win
 
       - name: Upload installer artifact
