@@ -204,4 +204,16 @@ describe('persistent discovery target store', () => {
     expect(JSON.parse(await readFile(file, 'utf8'))).toHaveLength(1);
   });
 
+  it('does not persist a scan result when its generation is cancelled while queued', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-stale-scan-'));
+    directories.push(directory);
+    const file = join(directory, 'targets.json');
+    const store = createTargetStore(file);
+    const firstWrite = store.upsert([sample({ x: 10 })]);
+    const staleWrite = store.upsertWithChanges([sample({ x: 99 })], { isCurrent: () => false });
+    await Promise.all([firstWrite, staleWrite]);
+    expect(staleWrite).resolves.toMatchObject({ cancelled: true, newlyAdded: [] });
+    expect((await store.read()).map(target => target.x)).toEqual([10]);
+  });
+
 });
