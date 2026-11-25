@@ -35,16 +35,27 @@ describe('safe loaded-world exploration planner', () => {
     expect(path.length).toBe(5);
   });
 
-  it('rejects an ascent when the lower column has no jump headroom and finds a safe detour', () => {
+  it('rejects an ascent without jump headroom and finds a safe detour', () => {
     const base = flatWorld();
-    const world = (x, y, z) => x === 0 && y === 3 && z === 0
-      ? { name: 'stone', boundingBox: 'block' }
-      : base(x, y, z);
+    const world = (x, y, z) => {
+      if (x === 0 && y === 3 && z === 0) return { name: 'stone', boundingBox: 'block' };
+      // A real one-block-high platform: its top is at standing Y=2.
+      if (x === 1 && (z === 0 || z === 1) && y === 1) return { name: 'stone', boundingBox: 'block' };
+      return base(x, y, z);
+    };
+
     expect(isSafeTransition(world, { x: 0, y: 1, z: 0 }, { x: 1, y: 2, z: 0 })).toBe(false);
     expect(isSafeTransition(world, { x: 1, y: 2, z: 0 }, { x: 0, y: 1, z: 0 })).toBe(true);
+    expect(isSafeStand(world, 1, 2, 0)).toBe(true);
+
     const path = findPath({ x: 0, y: 1, z: 0 }, { x: 1, y: 2, z: 0 }, world);
     expect(path).not.toBeNull();
     expect(path[1]).not.toEqual({ x: 1, y: 2, z: 0 });
+    expect(path.at(-1)).toEqual({ x: 1, y: 2, z: 0 });
+    expect(path.some(point => point.z === 1)).toBe(true);
+    for (let index = 1; index < path.length; index += 1) {
+      expect(isSafeTransition(world, path[index - 1], path[index])).toBe(true);
+    }
   });
 
   it('keeps every planned node inside the exact exploration radius', () => {
