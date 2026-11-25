@@ -1,0 +1,74 @@
+import { EventEmitter } from 'node:events';
+import { describe, expect, it, vi } from 'vitest';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { createRtpManager, validateRtpCommand } = require('./rtp-manager.cjs');
+
+function fakeBot() {
+  const bot = new EventEmitter();
+  bot.entity = { position: { x: 0, y: 64, z: 0 } };
+  bot.game = { dimension: 'minecraft:overworld' };
+  bot.chat = vi.fn();
+  return bot;
+}
+
+describe('configurable RTP manager', () => {
+  it('accepts only a single slash command', () => {
+    expect(validateRtpCommand(' /rtp ')).toBe('/rtp');
+    expect(() => validateRtpCommand('rtp')).toThrow('slash command');
+    expect(() => validateRtpCommand('/rtp\n/op')).toThrow('single slash command');
+    expect(() => validateRtpCommand('')).toThrow('Configure an RTP command');
+  });
+
+  it('confirms teleport only after a meaningful position change', async () => {
+    const manager = createRtpManager();
+    const bot = fakeBot();
+    const pending = manager.start('a', bot, '/rtp');
+    expect(bot.chat).toHaveBeenCalledWith('/rtp');
+    bot.entity.position = { x: 3, y: 64, z: 0 };
+    bot.emit('move');
+    expect(manager.has('a')).toBe(true);
+    bot.entity.position = { x: 12, y: 70, z: 4 };
+    bot.emit('move');
+    await expect(pending).resolves.toMatchObject({ distance: 12.649110640673518, dimension: 'minecraft:overworld' });
+    expect(manager.has('a')).toBe(false);
+    expect(bot.listenerCount('move')).toBe(0);
+  });
+
+  it('confirms dimension changes even when coordinates are similar', async () => {
+    const manager = createRtpManager();
+    const bot = fakeBot();
+    const pending = manager.start('a', bot, '/wild');
+    bot.game.dimension = 'minecraft:the_nether';
+    bot.emit('respawn');
+    await expect(pending).resolves.toMatchObject({ dimensionChanged: true, dimension: 'minecraft:the_nether' });
+  });
+
+  it('times out without a teleport and allows retry', async () => {
+    vi.useFakeTimers();
+    try {
+      const manager = createRtpManager();
+      const bot = fakeBot();
+      const pending = manager.start('a', bot, '/rtp', { timeoutMs: 5000 });
+      const assertion = expect(pending).rejects.toThrow('RTP timed out');
+      await vi.advanceTimersByTimeAsync(5000);
+      await assertion;
+      expect(manager.has('a')).toBe(false);
+      expect(bot.listenerCount('move')).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('prevents concurrent RTP requests and supports cancellation', async () => {
+    const manager = createRtpManager();
+    const bot = fakeBot();
+    const pending = manager.start('a', bot, '/rtp');
+    await expect(manager.start('a', bot, '/wild')).rejects.toThrow('already running');
+    const assertion = expect(pending).rejects.toThrow('cancelled');
+    expect(manager.cancelAccount('a')).toBe(true);
+    await assertion;
+    expect(manager.cancelAccount('a')).toBe(false);
+  });
+});
