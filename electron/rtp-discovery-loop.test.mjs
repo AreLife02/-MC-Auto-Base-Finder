@@ -91,6 +91,30 @@ describe('repeated RTP discovery loop', () => {
     }
   });
 
+  it('can start a fresh loop after the cancelled in-flight hop has settled', async () => {
+    vi.useFakeTimers();
+    try {
+      let finishFirst;
+      const firstLoop = createRtpDiscoveryLoop({
+        performHop: () => new Promise(resolve => { finishFirst = resolve; })
+      });
+      const firstRun = firstLoop.start();
+      expect(firstLoop.cancel()).toBe(true);
+      finishFirst({ hop: 'cancelled' });
+      await expect(firstRun.firstHop).rejects.toThrow('cancelled before the first teleport');
+      await expect(firstRun.done).resolves.toBe(0);
+      expect(firstLoop.isRunning()).toBe(false);
+
+      const secondLoop = createRtpDiscoveryLoop({ performHop: async () => ({ hop: 'fresh' }) });
+      const secondRun = secondLoop.start();
+      await expect(secondRun.firstHop).resolves.toEqual({ hop: 'fresh' });
+      expect(secondLoop.cancel()).toBe(true);
+      await expect(secondRun.done).resolves.toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reports a failed first teleport and rejects the startup result', async () => {
     const failure = new Error('RTP timed out');
     const onError = vi.fn();
