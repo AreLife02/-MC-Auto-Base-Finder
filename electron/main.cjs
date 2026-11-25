@@ -6,7 +6,7 @@ const mineflayer = require('mineflayer');
 const { targetKey, scanLoadedTargets } = require('./discovery.cjs');
 const { createTargetStore } = require('./discovery-store.cjs');
 const { analyzeRegions } = require('./region-analysis.cjs');
-const { chooseExplorationRoute, findPath, isSafeStand, standY } = require('./exploration.cjs');
+const { chooseExplorationRoute, findPath, isSafeStand, isSafeTransition, standY } = require('./exploration.cjs');
 const { createExplorationStore } = require('./exploration-store.cjs');
 
 const isDev = !app.isPackaged;
@@ -47,6 +47,13 @@ async function scanAccountTargets(accountId) {
   }
   discoveryBusy.add(accountId);
   try {
+    if (session.bot.entity) {
+      const position = session.bot.entity.position;
+      emitBotEvent(accountId, 'bot-position', {
+        position: { x: position.x, y: position.y, z: position.z },
+        dimension: session.bot.game && session.bot.game.dimension ? String(session.bot.game.dimension) : 'unknown'
+      });
+    }
     const accounts = await readAccounts();
     const account = accounts.find(item => item.id === accountId);
     if (!account) throw new Error('Saved server profile was not found.');
@@ -130,7 +137,7 @@ async function startExploration(accountId, options = {}) {
   const dimensionKey = bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown';
   const persistedVisited = await explorationStore.getVisited(serverKey, dimensionKey);
   if (!discoveryWasRunning) await startDiscovery(accountId);
-  const origin = { x: Math.floor(bot.entity.position.x), y: standY(bot.entity.position.y), z: Math.floor(bot.entity.position.z) };
+  const origin = { x: bot.entity.position.x, y: standY(bot.entity.position.y), z: bot.entity.position.z };
   const task = {
     bot, origin, route: null, routeIndex: 1, goal: null, cellKey: null, ownsDiscovery: !discoveryWasRunning,
     visited: persistedVisited, ring: 0, lastDistance: Infinity, lastProgressAt: Date.now(),
@@ -147,7 +154,8 @@ async function startExploration(accountId, options = {}) {
       return false;
     }
     const route = chooseExplorationRoute(current, (x, y, z) => readLoadedBlock(bot, x, y, z), {
-      radius: task.radius, visited: task.visited, maxNodes: 1800
+      radius: task.radius, visited: task.visited, maxNodes: 1800,
+      boundaryOrigin: origin, maxDistance: Math.max(1, task.maxDistance - 1.5)
     });
     if (!route) {
       stopExploration(accountId, 'No safe route found in the currently loaded area; exploration paused');
@@ -183,7 +191,7 @@ async function startExploration(accountId, options = {}) {
       stopExploration(accountId, 'Dimension changed; exploration stopped safely');
       return;
     }
-    if (Math.hypot(current.x - origin.x, current.z - origin.z) >= task.maxDistance) {
+    if (Math.hypot(current.x - origin.x, current.z - origin.z) >= task.maxDistance - 0.75) {
       stopExploration(accountId, 'Exploration boundary reached; stopped safely');
       return;
     }
@@ -196,7 +204,8 @@ async function startExploration(accountId, options = {}) {
     }
 
     const next = task.route[task.routeIndex];
-    if (!isSafeStand((x, y, z) => readLoadedBlock(bot, x, y, z), next.x, next.y, next.z)) {
+    const currentStand = { x: Math.floor(current.x), y: standY(current.y), z: Math.floor(current.z) };
+    if (!isSafeTransition((x, y, z) => readLoadedBlock(bot, x, y, z), currentStand, next)) {
       stopControls(bot);
       task.route = null;
       task.goal = null;
@@ -230,7 +239,9 @@ async function startExploration(accountId, options = {}) {
         task.stuckAttempts = 0;
         if (!planNext()) return;
       } else {
-        const replanned = findPath(current, task.goal, (x, y, z) => readLoadedBlock(bot, x, y, z), { maxNodes: 1800 });
+        const replanned = findPath(current, task.goal, (x, y, z) => readLoadedBlock(bot, x, y, z), {
+          maxNodes: 1800, boundaryOrigin: origin, maxDistance: Math.max(1, task.maxDistance - 1.5)
+        });
         if (replanned && replanned.length > 1) {
           task.route = replanned;
           task.routeIndex = 1;
