@@ -368,7 +368,7 @@ function Dashboard({ accounts, onlineCount, onAdd }: { accounts: AccountProfile[
     <div className="hero-panel"><div className="hero-copy"><div className="live-label"><i /> PROJECT INITIALIZED</div><h2>Find what matters.<br/><span>Know where to look.</span></h2><p>A lightweight local control center for your Minecraft accounts and permitted world discovery.</p><button className="hero-button" onClick={onAdd}>Set up your first account <span>→</span></button></div><div className="hero-art"><div className="radar radar-one" /><div className="radar radar-two" /><div className="radar-core">⌖</div><span className="radar-dot dot-a" /><span className="radar-dot dot-b" /><span className="radar-dot dot-c" /><div className="radar-caption">SCANNING MODULE <b>STANDBY</b></div></div><div className="hero-grid" /></div>
     <div className="stats-grid">
       <Stat label="SAVED ACCOUNTS" value={accounts.length.toString().padStart(2, '0')} detail="Local profiles" icon="◎" />
-      <Stat label="ACTIVE BOTS" value={onlineCount.toString().padStart(2, '0')} detail="Connection layer pending" icon="◈" />
+      <Stat label="ACTIVE BOTS" value={onlineCount.toString().padStart(2, '0')} detail="Connected bot sessions" icon="◈" />
       <Stat label="DISCOVERED TARGETS" value={targetCount.toString().padStart(2, '0')} detail="Recorded target coordinates" icon="◇" />
       <Stat label="POTENTIAL REGIONS" value={regionCount.toString().padStart(2, '0')} detail="Heuristic leads, not confirmed bases" icon="▦" />
     </div>
