@@ -99,7 +99,9 @@ function createTargetStore(filePath, options = {}) {
     try {
       const backup = JSON.parse(await fs.readFile(backupPath, 'utf8'));
       if (!Array.isArray(backup)) throw new Error('Discovery backup must be a JSON array.');
-      return mergeTargets([], backup, limit);
+      const normalizedBackup = mergeTargets([], backup, limit);
+      if (backup.length > 0 && normalizedBackup.length === 0) throw new Error('Discovery backup contains no valid target records.');
+      return normalizedBackup;
     } catch (backupError) {
       if (primaryError && primaryError.code === 'ENOENT' && backupError && backupError.code === 'ENOENT') return [];
       throw new Error('Unable to read discovery data or its backup: ' + (backupError.message || String(backupError)));

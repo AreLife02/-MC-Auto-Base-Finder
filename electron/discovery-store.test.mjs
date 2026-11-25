@@ -149,6 +149,15 @@ describe('persistent discovery target store', () => {
     expect(merged[0].lastSeen).toBe('2026-02-01T00:00:00.000Z');
   });
 
+  it('fails visibly when both target files contain no valid records', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-invalid-backup-'));
+    directories.push(directory);
+    const file = join(directory, 'targets.json');
+    await writeFile(file, JSON.stringify([{ invalid: true }]), 'utf8');
+    await writeFile(file + '.bak', JSON.stringify([{ alsoInvalid: true }]), 'utf8');
+    await expect(createTargetStore(file).read()).rejects.toThrow('backup');
+  });
+
   it('reports unrecoverable corruption when neither primary nor backup is valid', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'mc-finder-corrupt-'));
     directories.push(directory);
