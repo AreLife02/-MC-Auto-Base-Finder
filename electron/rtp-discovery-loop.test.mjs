@@ -155,11 +155,10 @@ describe('repeated RTP discovery loop', () => {
     }
   });
   it('settles cancellation when timer cleanup throws and handles a zero timer handle', async () => {
-    let scheduled;
     const clearTimer = vi.fn(() => { throw new Error('timer already cleared'); });
     const loop = createRtpDiscoveryLoop({
       performHop: async () => 'first',
-      setTimeout: callback => { scheduled = callback; return 0; },
+      setTimeout: () => 0,
       clearTimeout: clearTimer
     });
     const run = loop.start();
