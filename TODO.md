@@ -16,7 +16,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Local persistence for account profiles
 - [x] Serialized account-profile updates with atomic writes and valid-backup recovery
 - [x] Account-profile store exposes a flush barrier and is included in graceful shutdown
-- [~] CI dependency installation, typecheck, automated tests, renderer build, and Windows NSIS packaging (last successful run: `45688245097` on `5be6db...`; recent newer-head attempts failed before runner allocation, with no steps executed; rerun and verify the current PR head)
+- [~] CI dependency installation, typecheck, automated tests, renderer build, and Windows NSIS packaging (local HEAD `6e1a621` passes 158 tests, typecheck, renderer build, and local x64 NSIS packaging; recent GitHub Actions attempts failed before runner steps were assigned)
 - [ ] Install and verify the Windows installer on a clean Windows 11 environment
 - [ ] Configure a production code-signing certificate and sign the Windows installer before public distribution
 - [x] Add a branded Windows `.ico` and configure it for the installer, executable, and uninstaller.
@@ -78,7 +78,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [ ] Validate whether 10–30 bots are feasible on target hardware; do not assume they are
 
 ## Phase 7 — Release and acceptance
-- [~] Windows x64 NSIS installer workflow and artifact upload
+- [~] Windows x64 NSIS installer workflow and artifact upload (local NSIS build succeeded from HEAD `6e1a621`; GitHub Actions artifact upload remains blocked by runner allocation failures)
 - [ ] Verify installer startup, upgrade behavior, and persisted data on Windows 11
 - [ ] Verify Minecraft 1.21.11 connection/authentication against an allowed test server
 - [ ] Verify discovery and exploration only on a server that explicitly permits them
