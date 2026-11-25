@@ -35,19 +35,26 @@ function validDate(value) {
 
 function mergeTargets(existing, incoming, limit = MAX_TARGETS) {
   const byKey = new Map();
-  for (const raw of Array.isArray(existing) ? existing : []) {
+  const mergeOne = raw => {
     const target = normalizeTarget(raw);
-    if (target) byKey.set(targetKey(target), target);
-  }
-  for (const raw of Array.isArray(incoming) ? incoming : []) {
-    const target = normalizeTarget(raw);
-    if (!target) continue;
+    if (!target) return;
     const key = targetKey(target);
     const previous = byKey.get(key);
-    byKey.set(key, previous
-      ? { ...previous, ...target, firstSeen: previous.firstSeen, lastSeen: target.lastSeen }
-      : target);
-  }
+    if (!previous) {
+      byKey.set(key, target);
+      return;
+    }
+    const newer = target.lastSeen >= previous.lastSeen ? target : previous;
+    const older = newer === target ? previous : target;
+    byKey.set(key, {
+      ...older,
+      ...newer,
+      firstSeen: previous.firstSeen <= target.firstSeen ? previous.firstSeen : target.firstSeen,
+      lastSeen: previous.lastSeen >= target.lastSeen ? previous.lastSeen : target.lastSeen
+    });
+  };
+  for (const raw of Array.isArray(existing) ? existing : []) mergeOne(raw);
+  for (const raw of Array.isArray(incoming) ? incoming : []) mergeOne(raw);
   return Array.from(byKey.values()).slice(-Math.max(1, Math.min(Number(limit) || MAX_TARGETS, MAX_TARGETS)));
 }
 
@@ -82,7 +89,9 @@ function createTargetStore(filePath, options = {}) {
     try {
       const parsed = JSON.parse(await fs.readFile(filePath, 'utf8'));
       if (!Array.isArray(parsed)) throw new Error('Discovery data must be a JSON array.');
-      return mergeTargets([], parsed, limit);
+      const normalized = mergeTargets([], parsed, limit);
+      if (parsed.length > 0 && normalized.length === 0) throw new Error('Discovery data contains no valid target records.');
+      return normalized;
     } catch (error) {
       primaryError = error;
     }
@@ -100,7 +109,7 @@ function createTargetStore(filePath, options = {}) {
   async function preserveValidPrimary(suffix) {
     try {
       const parsed = JSON.parse(await fs.readFile(filePath, 'utf8'));
-      if (!Array.isArray(parsed)) return;
+      if (!Array.isArray(parsed) || (parsed.length > 0 && mergeTargets([], parsed, limit).length === 0)) return;
       const backupTemporaryPath = backupPath + '.' + suffix + '.tmp';
       try {
         await fs.copyFile(filePath, backupTemporaryPath);

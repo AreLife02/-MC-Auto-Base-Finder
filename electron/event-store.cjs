@@ -119,7 +119,11 @@ function createEventStore(filePath, options = {}) {
     });
   }
 
-  return { append, list };
+  function flush() {
+    return enqueue(async () => undefined);
+  }
+
+  return { append, list, flush };
 }
 
 module.exports = { LEVELS, EVENT_TYPES, normalizeEvent, createEventStore };

@@ -95,7 +95,8 @@ async function scanAccountTargets(accountId, generation = discoveryGeneration.ge
     const updated = await targetStore.upsert(found);
     if (generation !== discoveryGeneration.get(accountId)) return;
     if (newlyFound.length) {
-      for (const region of analyzeRegions(updated).filter(item => item.score >= 65)) {
+      const activeServer = normalizeServer(account.host + ':' + account.port);
+      for (const region of analyzeRegions(updated).filter(item => item.server === activeServer && item.score >= 65)) {
         const key = [region.server, region.dimension, region.id].join('|');
         if (alertedRegions.has(key)) continue;
         alertedRegions.add(key);
@@ -217,6 +218,7 @@ async function startRtpDiscovery(accountId) {
   if (!initialSession || initialSession.status !== 'online' || !initialSession.bot.entity) {
     throw new Error('Connect this bot and wait until it is online before requesting RTP.');
   }
+  stopExploration(accountId, 'RTP discovery started; automatic movement paused');
   const task = { cancelled: false, loop: null, failure: null };
   rtpTasks.set(accountId, task);
   let command;
@@ -668,6 +670,7 @@ async function startBotInternal(accountId, isCancelled) {
     if (sessions.get(accountId) !== session || session.dead) return;
     session.dead = true;
     const resumeDiscovery = discoveryTimers.has(accountId);
+    cancelRtpDiscovery(accountId);
     stopExploration(accountId, 'Bot died; movement stopped until respawn');
     stopDiscovery(accountId, 'Bot died; discovery paused until respawn');
     session.resumeDiscoveryAfterRespawn = resumeDiscovery;
@@ -776,6 +779,7 @@ function registerIpc() {
       return next;
     });
     const saved = updated.find(account => account.id === accountId);
+    if (rtpTasks.has(accountId)) cancelRtpDiscovery(accountId);
     return toPublicAccount(saved, accountStatuses.get(accountId) || 'offline');
   });
   ipcMain.handle('accounts:set-discord-webhook', async (_event, id, rawWebhook) => {
@@ -819,8 +823,12 @@ function registerIpc() {
   ipcMain.handle('exploration:stop', (_event, id) => { stopExploration(id, 'Stopped by user'); return true; });
   ipcMain.handle('rtp:start-discovery', (_event, id) => startRtpDiscovery(id));
   ipcMain.handle('rtp:cancel', (_event, id) => cancelRtpDiscovery(id));
+  ipcMain.handle('rtp:state', (_event, id) => {
+    const task = rtpTasks.get(String(id || ''));
+    return task ? { active: true, status: task.loop ? 'running' : 'waiting' } : { active: false, status: 'idle' };
+  });
   ipcMain.handle('discovery:start', (_event, id) => startDiscovery(id));
-  ipcMain.handle('discovery:stop', (_event, id) => { stopDiscovery(id, 'Stopped by user'); return true; });
+  ipcMain.handle('discovery:stop', (_event, id) => { cancelRtpDiscovery(id); stopDiscovery(id, 'Stopped by user'); return true; });
   ipcMain.handle('bot:start', (_event, id) => startBot(id));
   ipcMain.handle('bot:stop', (_event, id) => stopBot(id));
   ipcMain.handle('bot:send', (_event, id, rawMessage) => {
@@ -896,11 +904,14 @@ app.on('before-quit', event => {
   for (const accountId of reconnectTimers.keys()) clearReconnect(accountId, true);
   for (const accountId of discoveryTimers.keys()) stopDiscovery(accountId, 'Application closing');
   for (const accountId of explorationTasks.keys()) stopExploration(accountId, 'Application closing');
-  if (sessions.size === 0) return;
   event.preventDefault();
   const closingAccounts = Array.from(sessions.keys());
-  shutdownSessions(sessions, 1500).finally(() => {
-    for (const accountId of closingAccounts) setAccountStatus(accountId, 'offline', 'Application closing');
-    app.quit();
-  });
+  Promise.resolve(sessions.size ? shutdownSessions(sessions, 1500) : [])
+    .catch(() => [])
+    .then(() => {
+      for (const accountId of closingAccounts) setAccountStatus(accountId, 'offline', 'Application closing');
+    })
+    .then(() => eventStore.flush())
+    .catch(() => {})
+    .finally(() => app.quit());
 });

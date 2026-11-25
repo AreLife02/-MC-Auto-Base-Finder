@@ -3,6 +3,10 @@ import BotManager from './BotManager';
 import Discovery from './Discovery';
 import { validateAccountInput } from '../lib/validation';
 
+function serverIdentity(host: string, port: number): string {
+  return host.trim().toLocaleLowerCase().replace(/\\.$/, '') + ':' + port;
+}
+
 type Page = 'Dashboard' | 'Accounts' | 'Bot Manager' | 'Discovery' | 'Base Finder' | 'Map' | 'Notifications' | 'History' | 'Settings';
 const navigation: { label: Page; icon: string; group: string }[] = [
   { label: 'Dashboard', icon: '◫', group: 'WORKSPACE' },
@@ -239,7 +243,7 @@ function WorldMap({ accounts }: { accounts: AccountProfile[] }) {
     return () => { active = false; unsubscribeBot(); unsubscribeApp(); };
   }, [selectedId]);
 
-  const server = selected ? (selected.host + ':' + selected.port).toLocaleLowerCase() : '';
+  const server = selected ? serverIdentity(selected.host, selected.port) : '';
   const serverTargets = useMemo(() => targets.filter(target => target.server.toLocaleLowerCase() === server), [targets, server]);
   const activeDimension = dimension || serverTargets[0]?.dimension || '';
   const visibleTargets = serverTargets.filter(target => !activeDimension || target.dimension === activeDimension);

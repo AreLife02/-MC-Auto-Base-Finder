@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('mcFinder', {
   getExplorationState: id => ipcRenderer.invoke('exploration:state', id),
   startRtpDiscovery: id => ipcRenderer.invoke('rtp:start-discovery', id),
   cancelRtp: id => ipcRenderer.invoke('rtp:cancel', id),
+  getRtpState: id => ipcRenderer.invoke('rtp:state', id),
   startDiscovery: id => ipcRenderer.invoke('discovery:start', id),
   stopDiscovery: id => ipcRenderer.invoke('discovery:stop', id),
   openMicrosoftLink: () => ipcRenderer.invoke('auth:open-microsoft'),

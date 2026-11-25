@@ -128,6 +128,27 @@ describe('persistent discovery target store', () => {
     expect(recovered[0].x).toBe(10);
   });
 
+  it('uses the backup when the primary is a nonempty array containing no valid targets', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-invalid-records-'));
+    directories.push(directory);
+    const file = join(directory, 'targets.json');
+    await writeFile(file, JSON.stringify([{ invalid: true }]), 'utf8');
+    await writeFile(file + '.bak', JSON.stringify([sample({ x: 77 })]), 'utf8');
+    const store = createTargetStore(file);
+    expect((await store.read()).map(target => target.x)).toEqual([77]);
+    await store.upsert([sample({ x: 78 })]);
+    expect(JSON.parse(await readFile(file + '.bak', 'utf8')).map(target => target.x)).toEqual([77]);
+  });
+
+  it('keeps the newest observation when canonical server identities collide', () => {
+    const older = sample({ server: 'PLAY.EXAMPLE.:25565', block: 'chest', type: 'container', lastSeen: '2026-01-01T00:00:00.000Z' });
+    const newer = sample({ server: 'play.example:25565', block: 'purple_shulker_box', type: 'shulker', lastSeen: '2026-02-01T00:00:00.000Z' });
+    const merged = mergeTargets([newer, older], []);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].block).toBe('purple_shulker_box');
+    expect(merged[0].lastSeen).toBe('2026-02-01T00:00:00.000Z');
+  });
+
   it('reports unrecoverable corruption when neither primary nor backup is valid', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'mc-finder-corrupt-'));
     directories.push(directory);

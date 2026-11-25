@@ -86,6 +86,7 @@ declare global {
       setDiscordWebhook: (id: string, webhook: string) => Promise<{ accountId: string; configured: boolean }>;
       startRtpDiscovery: (id: string) => Promise<{ started: boolean; position: { x: number; y: number; z: number }; dimension: string }>;
       cancelRtp: (id: string) => Promise<boolean>;
+      getRtpState: (id: string) => Promise<{ active: boolean; status: 'idle' | 'waiting' | 'running' }>;
       startBot: (id: string) => Promise<{ started: boolean; alreadyRunning: boolean }>;
       stopBot: (id: string) => Promise<boolean>;
       sendChat: (id: string, message: string) => Promise<boolean>;
