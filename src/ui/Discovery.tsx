@@ -13,6 +13,12 @@ export default function Discovery({ accounts }: Props) {
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [regions, setRegions] = useState<DiscoveryRegion[]>([]);
+  const [explorationStatus, setExplorationStatus] = useState<'stopped' | 'moving' | 'recovering'>('stopped');
+  const [explorationDetail, setExplorationDetail] = useState('Exploration is stopped.');
+  const [botPosition, setBotPosition] = useState<{ x: number; y: number; z: number } | null>(null);
+  const [explorationGoal, setExplorationGoal] = useState<{ x: number; y: number; z: number } | null>(null);
+  const [visitedCells, setVisitedCells] = useState(0);
+  const [mapZoom, setMapZoom] = useState(1);
 
   useEffect(() => {
     window.mcFinder.getTargets().then(setTargets).catch(error => setDetail(String(error)));
@@ -43,6 +49,16 @@ export default function Discovery({ accounts }: Props) {
       });
     }
     if (event.type === 'discovery-targets') window.mcFinder.getRegions().then(setRegions).catch(() => {});
+    if (event.type === 'exploration-status' && event.explorationStatus) {
+      setExplorationStatus(event.explorationStatus === 'stopped' ? 'stopped' : event.explorationStatus);
+      setExplorationDetail(event.detail || '');
+      if (event.goal) setExplorationGoal(event.goal);
+    }
+    if (event.type === 'exploration-position' && event.position) {
+      setBotPosition(event.position);
+      if (event.goal) setExplorationGoal(event.goal);
+      if (typeof event.visitedCells === 'number') setVisitedCells(event.visitedCells);
+    }
     if (event.type === 'discovery-status' && event.discoveryStatus) {
       setStatus(event.discoveryStatus);
       setDetail(event.detail || '');
@@ -72,6 +88,28 @@ export default function Discovery({ accounts }: Props) {
     }
   }
 
+  async function startExploration() {
+    if (!selectedId || !selected || selected.status !== 'online') return;
+    if (!window.confirm('The bot will walk up to 128 blocks from its starting point. It only plans routes through already loaded, walkable blocks and stops when no safe route is available. Use only on servers where bot movement and exploration are permitted. Start?')) return;
+    setBusy(true);
+    try {
+      await window.mcFinder.startExploration(selectedId, { radius: 8, maxDistance: 128 });
+      setExplorationStatus('moving');
+      setExplorationDetail('Planning a safe route through loaded terrain.');
+    } catch (error) {
+      setExplorationStatus('stopped');
+      setExplorationDetail(error instanceof Error ? error.message : String(error));
+    } finally { setBusy(false); }
+  }
+
+  async function stopExploration() {
+    if (!selectedId) return;
+    setBusy(true);
+    try { await window.mcFinder.stopExploration(selectedId); }
+    catch (error) { setExplorationDetail(error instanceof Error ? error.message : String(error)); }
+    finally { setBusy(false); }
+  }
+
   async function stop() {
     if (!selectedId) return;
     setBusy(true);
@@ -79,6 +117,9 @@ export default function Discovery({ accounts }: Props) {
     catch (error) { setDetail(error instanceof Error ? error.message : String(error)); }
     finally { setBusy(false); }
   }
+
+  const mapCenter = botPosition || (visibleTargets[0] ? { x: visibleTargets[0].x, z: visibleTargets[0].z } : { x: 0, z: 0 });
+  const mapScale = 2.1 * mapZoom;
 
   return <section>
     <div className="page-heading"><div><div className="eyebrow">CLIENT-SIDE WORLD INSPECTION</div><h1>Discovery</h1><p>Find spawners and storage blocks in chunks already loaded by your connected client.</p></div><span className="subtle-tag">NO MOVEMENT · NO CHUNK REQUESTS</span></div>
@@ -90,6 +131,27 @@ export default function Discovery({ accounts }: Props) {
       <div className="discovery-state"><span className={'state-dot ' + status} /><div><strong>{status === 'scanning' ? 'Scanning loaded area' : status === 'error' ? 'Discovery error' : 'Discovery stopped'}</strong><small>{detail}</small></div></div>
       {status === 'scanning' ? <button className="secondary-button" disabled={busy} onClick={stop}>{busy ? 'Please wait…' : 'Stop discovery'}</button> :
         <button className="primary-button" disabled={!selected || selected.status !== 'online' || busy} onClick={start}>{busy ? 'Starting…' : 'Start discovery'}</button>}
+    </div>
+    <div className="panel exploration-panel">
+      <div className="panel-head"><div><h3>Automatic exploration</h3><p>Bounded walking with local collision checks and stuck recovery</p></div><span className={'target-type ' + (explorationStatus === 'moving' ? 'spawner' : 'container')}>{explorationStatus}</span></div>
+      <div className="exploration-toolbar">
+        <div className="exploration-detail"><strong>{explorationStatus === 'moving' ? 'Bot is exploring' : explorationStatus === 'recovering' ? 'Recovering movement' : 'Exploration stopped'}</strong><small>{explorationDetail}</small></div>
+        {explorationStatus === 'stopped' ? <button className="primary-button" disabled={!selected || selected.status !== 'online' || busy} onClick={startExploration}>{busy ? 'Please wait…' : 'Start automatic exploration'}</button> : <button className="secondary-button" disabled={busy} onClick={stopExploration}>{busy ? 'Please wait…' : 'Stop movement'}</button>}
+      </div>
+      <div className="exploration-metrics"><span>BOT POSITION <b>{botPosition ? `${botPosition.x.toFixed(1)}, ${botPosition.y.toFixed(1)}, ${botPosition.z.toFixed(1)}` : 'Waiting for position'}</b></span><span>NEXT WAYPOINT <b>{explorationGoal ? `${explorationGoal.x}, ${explorationGoal.y}, ${explorationGoal.z}` : '—'}</b></span><span>VISITED CELLS <b>{visitedCells}</b></span></div>
+      <div className="map-heading"><strong>Coordinate map</strong><div><button className="mini-button" onClick={() => setMapZoom(value => Math.max(0.5, value / 1.25))}>−</button><span>{mapZoom.toFixed(2)}×</span><button className="mini-button" onClick={() => setMapZoom(value => Math.min(4, value * 1.25))}>+</button></div></div>
+      <div className="coordinate-map">
+        <svg viewBox="0 0 600 340" role="img" aria-label="Coordinate map of recorded targets relative to the bot">
+          {Array.from({ length: 13 }, (_, index) => <g key={index}><line x1={index * 50} y1="0" x2={index * 50} y2="340" /><line x1="0" y1={index * 30} x2="600" y2={index * 30} /></g>)}
+          <line className="map-axis" x1="300" y1="0" x2="300" y2="340" /><line className="map-axis" x1="0" y1="170" x2="600" y2="170" />
+          {regions.slice(0, 300).map(region => <polygon key={'r-' + region.id} className={'map-region ' + region.level} points={`${300 + (region.x - mapCenter.x) * mapScale},${170 + (region.z - mapCenter.z) * mapScale - 6} ${300 + (region.x - mapCenter.x) * mapScale + 6},${170 + (region.z - mapCenter.z) * mapScale} ${300 + (region.x - mapCenter.x) * mapScale},${170 + (region.z - mapCenter.z) * mapScale + 6} ${300 + (region.x - mapCenter.x) * mapScale - 6},${170 + (region.z - mapCenter.z) * mapScale}`}><title>{region.level} interest · {region.score}/100 · {region.x}, {region.y}, {region.z}</title></polygon>)}
+          {visibleTargets.slice(0, 500).map(target => <circle key={'t-' + target.server + target.dimension + target.x + ',' + target.y + ',' + target.z} className={'map-target ' + target.type} cx={300 + (target.x - mapCenter.x) * mapScale} cy={170 + (target.z - mapCenter.z) * mapScale} r={target.type === 'spawner' ? 4.5 : 3}><title>{target.type}: {target.block} · {target.x}, {target.y}, {target.z}</title></circle>)}
+          {botPosition && <g className="map-bot"><circle cx="300" cy="170" r="9" /><circle cx="300" cy="170" r="3" /></g>}
+          {explorationGoal && <circle className="map-goal" cx={300 + (explorationGoal.x - mapCenter.x) * mapScale} cy={170 + (explorationGoal.z - mapCenter.z) * mapScale} r="7"><title>Next waypoint: {explorationGoal.x}, {explorationGoal.y}, {explorationGoal.z}</title></circle>}
+        </svg>
+      </div>
+      <div className="map-legend"><span><i className="legend-bot" />Bot</span><span><i className="legend-spawner" />Spawner</span><span><i className="legend-container" />Container</span><span><i className="legend-shulker" />Shulker</span><span><i className="legend-region" />Interesting region</span></div>
+      <p className="map-caption">Map uses real X/Z coordinates relative to the current bot position. It displays recorded targets only; unexplored terrain and unloaded chunks are not represented.</p>
     </div>
     <div className="panel discovery-results">
       <div className="panel-head"><div><h3>Discovered targets</h3><p>{visibleTargets.length} shown · saved locally on this PC</p></div><input className="discovery-search" type="search" placeholder="Search block, coordinates, server…" value={search} onChange={event => setSearch(event.target.value)} /><select className="discovery-filter" value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All types</option><option value="spawner">Spawners</option><option value="container">Chests & barrels</option><option value="shulker">Shulker boxes</option></select></div>
