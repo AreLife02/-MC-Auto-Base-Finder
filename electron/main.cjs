@@ -30,6 +30,7 @@ const discoveryTimers = new Map();
 const discoveryGeneration = new Map();
 const discoveryBusy = new Set();
 const discoveryErrorSignatures = new Map();
+const alertedRegions = new Set();
 const explorationTasks = new Map();
 const rtpTasks = new Map();
 const MAX_STORED_TARGETS = 10000;
@@ -88,6 +89,14 @@ async function scanAccountTargets(accountId, generation = discoveryGeneration.ge
     const newlyFound = found.filter(item => !knownKeys.has(targetKey(item)));
     const updated = await targetStore.upsert(found);
     if (generation !== discoveryGeneration.get(accountId)) return;
+    if (newlyFound.length) {
+      for (const region of analyzeRegions(updated).filter(item => item.score >= 65)) {
+        const key = [region.server, region.dimension, region.id].join('|');
+        if (alertedRegions.has(key)) continue;
+        alertedRegions.add(key);
+        recordEvent({ type: 'region-alert', level: 'warning', accountId, title: 'High-priority region identified', detail: `${region.score}/100 at ${region.x}, ${region.y}, ${region.z} — ${region.reasons.join('; ')}` });
+      }
+    }
     emitBotEvent(accountId, 'discovery-targets', { targets: found, newCount: newlyFound.length, total: updated.length });
     if (newlyFound.length) recordEvent({
       type: 'target-found', level: 'info', accountId,
@@ -729,6 +738,11 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  readTargets().then(targets => {
+    for (const region of analyzeRegions(targets).filter(item => item.score >= 65)) {
+      alertedRegions.add([region.server, region.dimension, region.id].join('|'));
+    }
+  }).catch(() => {});
   registerIpc();
   createWindow();
   app.on('activate', () => {
