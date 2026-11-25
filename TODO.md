@@ -19,7 +19,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [~] CI dependency installation, typecheck, automated tests, renderer build, and Windows NSIS packaging (last successful run: `45688245097` on `5be6db...`; recent newer-head attempts failed before runner allocation, with no steps executed; rerun and verify the current PR head)
 - [ ] Install and verify the Windows installer on a clean Windows 11 environment
 - [ ] Configure a production code-signing certificate and sign the Windows installer before public distribution
-- [ ] Add a branded Windows `.ico` and configure it for the installer and executable; current builder configuration uses the default Electron icon
+- [x] Add a branded Windows `.ico` and configure it for the installer, executable, and uninstaller.
 
 ## Phase 2 — Account and bot management
 - [~] Multiple saved profiles and independent Mineflayer session lifecycle
@@ -92,6 +92,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Added tests for duplicate exploration starts, cancellation, account isolation, retry cleanup, and bulk cancellation.
 - [x] Discovery scans re-check session identity and generation after asynchronous reads so stale results do not emit events or stop a newer scan.
 - [x] Newly discovered targets are identified inside the serialized target-store upsert so simultaneous bot scans cannot emit duplicate first-discovery alerts.
+- [x] Cancelled or superseded discovery generations are checked inside the serialized target-store write queue and immediately before the atomic rename, so stale scan results are discarded rather than persisted.
 - [x] Old bot sessions cannot update the current account state or cancel new session work through delayed lifecycle events.
 - [x] IPC handlers validate the active BrowserWindow main frame and the expected packaged renderer URL or exact local development origin.
 - [x] Profile-scoped IPC actions reject non-v4 or malformed account identifiers before reaching bot, RTP, discovery, or profile operations.
