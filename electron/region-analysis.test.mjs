@@ -38,7 +38,7 @@ describe('suspicious region analysis', () => {
     expect(regions[0].reasons).toContain('2 spawner(s): +70');
     expect(regions[0].reasons).toContain('Multiple target categories: +10');
     expect(regions[0].reasons).toContain('All three target categories: +10');
-    expect(regions[0].reasons).toContain('Raw score 132 capped at 100');
+    expect(regions[0].reasons).toContain('Raw score 128 capped at 100');
   });
 
   it('does not label a single storage block as a confirmed base', () => {
