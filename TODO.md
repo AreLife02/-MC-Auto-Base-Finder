@@ -19,6 +19,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [~] CI dependency installation, typecheck, automated tests, renderer build, and Windows NSIS packaging (last successful run: `45688245097` on `5be6db...`; recent newer-head attempts failed before runner allocation, with no steps executed; rerun and verify the current PR head)
 - [ ] Install and verify the Windows installer on a clean Windows 11 environment
 - [ ] Configure a production code-signing certificate and sign the Windows installer before public distribution
+- [ ] Add a branded Windows `.ico` and configure it for the installer and executable; current builder configuration uses the default Electron icon
 
 ## Phase 2 — Account and bot management
 - [~] Multiple saved profiles and independent Mineflayer session lifecycle
