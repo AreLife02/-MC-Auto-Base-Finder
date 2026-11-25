@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const mineflayer = require('mineflayer');
 const { targetKey, scanLoadedTargets } = require('./discovery.cjs');
 const { createTargetStore } = require('./discovery-store.cjs');
+const { analyzeRegions } = require('./region-analysis.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -278,6 +279,7 @@ function registerIpc() {
   });
   ipcMain.handle('targets:list', async () => readTargets());
   ipcMain.handle('targets:search', async (_event, filters) => targetStore.search(filters));
+  ipcMain.handle('regions:list', async () => analyzeRegions(await readTargets()));
   ipcMain.handle('discovery:start', (_event, id) => startDiscovery(id));
   ipcMain.handle('discovery:stop', (_event, id) => { stopDiscovery(id, 'Stopped by user'); return true; });
   ipcMain.handle('bot:start', (_event, id) => startBot(id));
