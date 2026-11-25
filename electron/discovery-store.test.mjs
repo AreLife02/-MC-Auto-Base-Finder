@@ -178,4 +178,19 @@ describe('persistent discovery target store', () => {
     expect(JSON.parse(await readFile(file + '.bak', 'utf8')).map(target => target.x)).toEqual([77]);
   });
 
+  it('identifies newly added targets atomically across concurrent bot scans', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-target-concurrency-'));
+    directories.push(directory);
+    const store = createTargetStore(join(directory, 'targets.json'));
+    const [first, second] = await Promise.all([
+      store.upsertWithChanges([sample()]),
+      store.upsertWithChanges([sample()])
+    ]);
+    expect(first.targets).toHaveLength(1);
+    expect(second.targets).toHaveLength(1);
+    expect(first.newlyAdded).toHaveLength(1);
+    expect(second.newlyAdded).toHaveLength(0);
+    expect(await store.read()).toHaveLength(1);
+  });
+
 });
