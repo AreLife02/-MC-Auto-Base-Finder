@@ -25,9 +25,18 @@ export default function Discovery({ accounts }: Props) {
     if (event.accountId !== selectedId) return;
     if (event.type === 'discovery-targets' && event.targets?.length) {
       setTargets(current => {
-        const keys = new Set(current.map(target => [target.server, target.dimension, target.x, target.y, target.z].join(':')));
-        const additions = event.targets!.filter(target => !keys.has([target.server, target.dimension, target.x, target.y, target.z].join(':')));
-        return [...additions, ...current].slice(0, 10000);
+        const byKey = new Map(current.map(target => [
+          [target.server, target.dimension, target.x, target.y, target.z].join(':'),
+          target
+        ]));
+        for (const target of event.targets!) {
+          const key = [target.server, target.dimension, target.x, target.y, target.z].join(':');
+          const previous = byKey.get(key);
+          byKey.set(key, previous ? { ...previous, ...target, firstSeen: previous.firstSeen } : target);
+        }
+        return Array.from(byKey.values())
+          .sort((a, b) => b.lastSeen.localeCompare(a.lastSeen))
+          .slice(0, 10000);
       });
     }
     if (event.type === 'discovery-status' && event.discoveryStatus) {
