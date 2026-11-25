@@ -26,6 +26,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [~] Death/respawn recovery pauses movement and discovery, then resumes discovery only if it was active before death (live server respawn behavior remains unverified)
 - [x] Shutdown gate prevents pending or reconnecting bot startups from registering after application close begins
 - [x] Single-flight per-account bot startup prevents duplicate sessions and supports cancellation while preparation is pending
+- [x] Ignore login, spawn, auth-code, chat, kick, error, and end events from replaced bot sessions
 - [x] Bounded stop waits remove bot disconnect listeners after either an end event or timeout
 - [~] Safe shutdown and cleanup across disconnect, stop, and app close, including bounded waiting for bot end events (runtime soak testing remains)
 
@@ -77,6 +78,20 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [ ] Verify discovery and exploration only on a server that explicitly permits them
 - [ ] Measure CPU and memory during extended single- and multi-bot sessions
 - [ ] Document known limitations and release notes for the first user-tested build
+
+## Additional lifecycle, recovery, and IPC hardening — awaiting CI verification
+
+- [x] Malformed persisted target, event, and exploration records cannot throw during normalization and prevent recovery writes.
+- [x] Added regression tests proving all three stores recover from malformed primary records, accept new writes, and retain the valid backup.
+- [x] Exploration startup is single-flight per account and supports cancellation during asynchronous preparation; owned discovery work is stopped if startup is cancelled or fails.
+- [x] Added tests for duplicate exploration starts, cancellation, account isolation, retry cleanup, and bulk cancellation.
+- [x] Discovery scans re-check session identity and generation after asynchronous reads so stale results do not emit events or stop a newer scan.
+- [x] Old bot sessions cannot update the current account state or cancel new session work through delayed lifecycle events.
+- [x] IPC handlers validate the active BrowserWindow main frame and the expected packaged renderer URL or exact local development origin.
+- [x] Added IPC sender validation tests for wrong windows, subframes, external origins, and spoofed development hostnames.
+- [x] Repeated `before-quit` events are prevented from bypassing graceful shutdown; pending exploration starts are cancelled before shutdown.
+- [ ] Run the full automated test suite and Windows packaging on the current branch HEAD.
+- [ ] Confirm a workflow run actually executes steps for the current HEAD; previous PR runs had empty step arrays.
 
 ## Latest branch hardening — awaiting CI verification
 
