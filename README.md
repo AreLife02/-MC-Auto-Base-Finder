@@ -1,6 +1,6 @@
 # MC Auto Base Finder
 
-> **Current implementation status:** The Electron/React desktop application, Microsoft device-code authentication, independent Mineflayer sessions, loaded-world target discovery, persistent target registry, region scoring, coordinate maps, Base Finder, continuous single-flight RTP discovery, activity history, encrypted optional Discord webhooks, bounded A* exploration, and in-process multi-bot coordination are implemented in source. RTP, account profiles, discovered targets, event history, and exploration progress use serialized or atomic local persistence with backup recovery where implemented. The last fully successful Windows CI run for this hardening series is commit `5be6db97ab31d68afa9c52f7f16d02dc3955a024` (run `45688245097`), which passed type-checking, automated tests, renderer build, NSIS packaging, and artifact upload. The current PR includes further RTP lifecycle, server identity, and persistence-recovery changes. Recent workflow attempts for these newer commits terminated before any job step ran (`runner_id: 0`, empty steps arrays); these changes are not yet CI-verified. The latest workflow status and current PR head are linked in the PR. No live Minecraft server session or clean Windows 11 acceptance test has been performed. No live Minecraft server session or clean Windows 11 acceptance test has been performed.
+> **Current implementation status:** The Electron/React desktop application, Microsoft device-code authentication, independent Mineflayer sessions, loaded-world target discovery, persistent target registry, region scoring, coordinate maps, Base Finder, continuous RTP discovery, activity history, optional encrypted Discord webhooks, bounded A* exploration, and in-process multi-bot coordination are implemented in source. Recent hardening adds malformed-record-safe backup recovery, cancellable single-flight exploration startup, stale bot-session event guards, stale discovery-generation checks, trusted main-frame IPC validation, and protection against duplicate quit events bypassing graceful shutdown. These latest changes have not yet passed CI. The last fully successful Windows CI run remains run `45688245097` on older commit `5be6db97ab31d68afa9c52f7f16d02dc3955a024`; its installer is not the current build. No live Minecraft server session or clean Windows 11 acceptance test has been performed.
 
 ## Current capabilities
 
@@ -36,6 +36,7 @@
 
 - Electron + React + TypeScript + Vite
 - Node.js main process with context isolation, sandboxing, and a scoped preload bridge
+- IPC handlers restricted to the active renderer's trusted main frame and expected origin
 - Mineflayer for Minecraft Java sessions
 - Local JSON persistence for profiles, discovered targets, and exploration progress
 - Configurable per-profile RTP commands with bounded teleport confirmation
