@@ -13,10 +13,17 @@ server, dimension, offset, and bounded page size.
 
 ## Region scoring
 
-The first region analyzer groups recorded targets into 48-block horizontal grid
-cells, separately for each server and dimension. It assigns a heuristic score
-using the counts of spawners, shulker boxes, and containers, plus a small bonus
-when multiple target categories occur together.
+The region analyzer normalizes and deduplicates coordinates, then groups targets
+by server and dimension. Within each group it uses deterministic horizontal
+spatial clustering: targets connect when they are within the configured
+neighborhood distance (48 blocks by default), subject to a maximum cluster span
+of twice that distance on either horizontal axis. This lets evidence on opposite
+sides of former fixed-cell boundaries be considered together without allowing
+long chains to merge an unbounded area.
+
+Scores use the counts of spawners, shulker boxes, and containers, plus bonuses
+when multiple target categories occur together. Results are ordered
+deterministically.
 
 The score is an attention signal, not proof that a player base exists. The analyzer returns a reason list showing the points contributed by spawners, shulker boxes, containers, and category-diversity bonuses; it also explains when a raw score is capped at 100. A high
 score can be caused by naturally generated structures or unrelated storage.
@@ -25,10 +32,18 @@ or unloaded chunks. It does not infer or access hidden server data.
 
 ## Current discovery boundary
 
-Mineflayer discovery currently inspects only blocks already present in the
-connected client's loaded world. It does not move the bot, request chunks, or
-automatically explore new terrain. Movement and route planning remain separate
-future work and must respect the rules of the server being used.
+Mineflayer discovery inspects only blocks already present in the connected
+client's loaded world. It does not request chunks or inspect hidden server data.
+The periodic scanner checks a bounded radius, queries rare categories
+independently from common containers, validates returned positions against the
+live bot position, and deduplicates results by normalized server, dimension,
+and integer coordinates. Scans are single-flight per account and stale or
+cancelled generations cannot persist results.
+
+Movement is a separate, opt-in exploration feature and must only be used where
+the server permits bot movement and discovery. Continuous RTP is also opt-in
+and requires a configured server command; each hop is confirmed by a meaningful
+position or dimension change before the loaded area is checked and scanned.
 
 
 ## Bounded automatic exploration
@@ -60,10 +75,11 @@ rather than claim that a destination was reached.
 
 ## Coordinate map
 
-The Discovery screen plots recorded targets and heuristic regions in X/Z space
-relative to the selected bot's current position. Zoom controls change the map
-scale. The map does not invent terrain or render unexplored chunks. Markers are
-limited for renderer performance, while the full target list remains searchable.
+The Discovery screen and standalone Map page plot recorded targets and
+heuristic regions in X/Z space relative to the selected bot's current position.
+Zoom controls change the map scale. The map does not invent terrain or render
+unexplored chunks. Marker rendering is bounded for renderer performance, while
+the full target list remains searchable and paginated.
 
 ## Multi-bot exploration coordination
 

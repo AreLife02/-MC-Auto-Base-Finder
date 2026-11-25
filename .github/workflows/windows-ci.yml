@@ -1,11 +1,13 @@
 name: Windows desktop CI
 
 on:
-  push:
-    branches: [main, feature/prioritized-discovery-scan]
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+concurrency:
+  group: windows-desktop-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
