@@ -13,14 +13,16 @@ describe('stopped-session status publication', () => {
     expect(canPublishStoppedStatus('account-1', sessions, createSessionStartManager())).toBe(false);
   });
 
-  it('does not publish offline while a replacement session is starting', () => {
+  it('does not publish offline while a replacement session is starting', async () => {
     const sessions = new Map();
     const starts = createSessionStartManager();
     let release;
     const pending = starts.start('account-1', () => new Promise(resolve => { release = resolve; }));
+    await Promise.resolve();
     expect(canPublishStoppedStatus('account-1', sessions, starts)).toBe(false);
     release();
-    return pending;
+    await pending;
+    expect(canPublishStoppedStatus('account-1', sessions, starts)).toBe(true);
   });
 
   it('publishes offline when no session or replacement startup remains', () => {
