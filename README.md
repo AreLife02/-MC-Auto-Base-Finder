@@ -59,13 +59,29 @@ npm run build
 npm run dev
 ```
 
-Package a Windows installer (run on Windows):
+### Build a Windows installer without GitHub Actions
+
+GitHub Actions is optional for local packaging. On a Windows 10/11 x64 computer:
+
+1. Install **Node.js 22 LTS or newer** from [nodejs.org](https://nodejs.org/en/download). Keep the npm option enabled.
+2. Download the project ZIP from the `feature/prioritized-discovery-scan` branch and extract the entire folder.
+3. Double-click `build-windows.bat`.
+4. The script installs the locked dependencies, runs the test suite, performs the type-check and renderer build, then creates the Windows x64 NSIS installer.
+5. When successful, the script opens the `release` folder. The installer is saved there.
+
+An internet connection is required for the initial dependency installation and Electron build downloads. The script does not change GitHub billing settings, require a payment method, or use GitHub Actions. If a step fails, the window stays open so the error can be read.
+
+For manual development, the commands are:
 
 ```powershell
-npm run dist:win
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm run dev
 ```
 
-The installer output is written to `release/`. GitHub Actions produces the `mc-auto-base-finder-windows` artifact when all CI steps pass.
+To package manually on Windows, run `npm run dist:win`.
 
 ## Safety and server rules
 
