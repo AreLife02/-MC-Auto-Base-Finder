@@ -241,6 +241,9 @@ async function startRtpDiscovery(accountId) {
     const accounts = await readAccounts();
     sessionLifecycle.assertCanStart();
     if (task.cancelled) throw new Error('RTP request cancelled.');
+    if (sessions.get(accountId) !== initialSession || initialSession.status !== 'online' || !initialSession.bot.entity) {
+      throw new Error('Bot session changed before RTP discovery could start.');
+    }
     const account = accounts.find(item => item.id === accountId);
     if (!account) throw new Error('Saved server profile was not found.');
     command = validateRtpCommand(account.rtpCommand);
@@ -253,9 +256,9 @@ async function startRtpDiscovery(accountId) {
   const performHop = async () => {
     if (task.cancelled) throw new Error('RTP request cancelled.');
     sessionLifecycle.assertCanStart();
-    const session = sessions.get(accountId);
-    if (!session || session.status !== 'online' || !session.bot.entity) {
-      throw new Error('Bot is no longer online; repeated RTP discovery stopped.');
+    const session = initialSession;
+    if (sessions.get(accountId) !== session || session.status !== 'online' || !session.bot.entity) {
+      throw new Error('Bot session changed; repeated RTP discovery stopped.');
     }
     const waitForIdleScan = async () => {
       const deadline = Date.now() + 30000;
