@@ -72,9 +72,9 @@ function App() {
           {error && <div className="error-banner">{error}</div>}
           <div className="panel"><div className="panel-head"><div><h3>Saved profiles</h3><p>{accounts.length} profile{accounts.length === 1 ? '' : 's'} stored locally</p></div><span className="subtle-tag">LOCAL STORAGE</span></div>
             {accounts.length === 0 ? <div className="empty-state"><div className="empty-icon">◎</div><h3>No accounts yet</h3><p>Add a server profile to prepare your first connection.</p><button className="secondary-button" onClick={() => setShowAdd(true)}>Add first account</button></div> :
-              <div className="account-list">{accounts.map(a => <div className="account-row" key={a.id}><div className="account-avatar">{a.name.slice(0,1).toUpperCase()}</div><div className="account-main"><strong>{a.name}</strong><small>{a.host}:{a.port} · Java {a.version}</small></div><span className="status offline">● Not connected</span><button className="text-button danger" onClick={() => removeAccount(a.id)}>Remove</button></div>)}</div>}
+              <div className="account-list">{accounts.map(a => <div className="account-row" key={a.id}><div className="account-avatar">{a.name.slice(0,1).toUpperCase()}</div><div className="account-main"><strong>{a.name}</strong><small>{a.host}:{a.port} · Java {a.version}</small></div><span className={'status ' + a.status}>● {a.status === 'online' ? 'Connected' : a.status === 'connecting' ? 'Connecting' : a.status === 'error' ? 'Error' : 'Offline'}</span><button className="text-button danger" onClick={() => removeAccount(a.id)}>Remove</button></div>)}</div>}
           </div>
-          <div className="notice"><strong>Connection layer is next.</strong> Profiles are saved locally. Bot login, Microsoft authentication, chat, and live status are not enabled in this build.</div>
+          <div className="notice"><strong>Single-bot connection is available.</strong> Open Bot Manager to sign in with Microsoft device code, connect, and use chat. Discovery and scanning are not enabled yet.</div>
         </section> :
         page === 'Bot Manager' ? <BotManager accounts={accounts} onRefresh={refresh} onGoAccounts={() => setPage('Accounts')} /> :
         <ComingSoon page={page} />}
