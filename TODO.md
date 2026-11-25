@@ -1,0 +1,45 @@
+# Development roadmap
+
+Status labels: `[x]` implemented in source, `[ ]` not implemented, `[~]` partial / needs verification.
+
+## Phase 1 — Desktop foundation
+- [x] Create MIT-licensed project structure
+- [x] Electron main process with context isolation, sandbox, and preload bridge
+- [x] React + TypeScript desktop UI and navigation
+- [x] Dashboard with honest pending/ready states
+- [x] Local account profile add/list/remove (no credentials or tokens)
+- [ ] Run dependency install, typecheck, tests, and Windows package on a Windows runner
+- [ ] Verify first installer on the user's Windows 11 PC
+
+## Phase 2 — Account and bot management
+- [ ] Mineflayer connection adapter for one bot
+- [ ] Connection lifecycle and safe shutdown
+- [ ] Per-account chat and command input
+- [ ] Microsoft authentication flow without exposing tokens to renderer
+- [ ] Reconnect policy with bounded exponential backoff
+
+## Phase 3 — Permitted discovery
+- [ ] Confirm target server rules permit bot connections and block scanning before enabling
+- [ ] Inspect only chunk/block data delivered to the connected client
+- [ ] Local test-world integration tests for block identification
+- [ ] SQLite target store and coordinate de-duplication
+- [ ] Discovery task queue; no movement/pathfinding by default
+
+## Phase 4 — Visualization and notifications
+- [ ] Evaluate Prismarine Viewer compatibility and resource cost
+- [ ] Render only known client-side positions
+- [ ] Target list, coordinates, distance, and filters
+- [ ] In-app notifications and optional Discord webhook
+- [ ] History and recovery events
+
+## Phase 5 — Scale and release
+- [ ] Measure 1, 2, 5, and 10 bot resource use before raising limits
+- [ ] Add concurrency limits and per-bot resource monitoring
+- [ ] Windows installer and signed/unsigned release notes
+- [ ] User acceptance test on Windows 11 with modest hardware
+
+## Safety invariants
+- Never access hidden or unloaded chunks.
+- Never bypass anti-cheat or server protections.
+- Never enable scanning on a server that prohibits bots or scanning.
+- Never commit credentials, auth caches, webhook URLs, or private logs.
