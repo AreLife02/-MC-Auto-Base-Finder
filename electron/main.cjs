@@ -172,7 +172,7 @@ async function startExploration(accountId, options = {}) {
       return;
     }
     const current = bot.entity.position;
-    if (!isSafeStand((x, y, z) => readLoadedBlock(bot, x, y, z), Math.floor(current.x), Math.floor(current.y), Math.floor(current.z))) {
+    if (bot.entity.onGround && !isSafeStand((x, y, z) => readLoadedBlock(bot, x, y, z), Math.floor(current.x), Math.floor(current.y), Math.floor(current.z))) {
       stopExploration(accountId, 'Current position is no longer safe; movement stopped');
       return;
     }
