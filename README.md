@@ -16,7 +16,7 @@ A local-first Windows desktop application for managing Minecraft Java account pr
 - Share server-scoped discovery results across bot profiles and paginate the target table to keep large result sets manageable.
 - View recorded targets, region markers, bot position, and the current exploration route on an X/Z coordinate map from both Discovery and the standalone Map page.
 - Review ranked, explainable suspicious regions in the Base Finder page, and see live target/region counts plus recent activity on the dashboard.
-- Configure a server-specific RTP slash command per saved profile. RTP is sent once, confirmed through an observed position/dimension change, and followed by a wait for the new area to load before discovery starts.
+- Configure a server-specific RTP slash command per saved profile. Continuous RTP discovery sends one command at a time, confirms a real position/dimension change, waits for the new area to load, scans it, and repeats after a 30-second dwell interval. The loop can be cancelled and stops on timeout, death, disconnect, or scan failure.
 - Review persistent local notifications and activity history for bot status changes, newly discovered targets, high-priority regions, discovery failures, exploration stops, and RTP outcomes.
 - Pause discovery and movement when a bot dies, then optionally resume discovery after the server respawns it if scanning was active before death. Sensitive-looking values are redacted before events are saved.
 - Optionally send those events to a per-profile Discord webhook. Webhook URLs are encrypted with Electron safeStorage on supported Windows installations, are not exposed to the renderer, and outgoing Discord mentions are disabled.
