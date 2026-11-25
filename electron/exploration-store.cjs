@@ -9,11 +9,15 @@ function validCellKey(value) {
 }
 
 function normalizeRecord(record) {
-  if (!record || typeof record !== 'object' || !record.server || !record.dimension || !validCellKey(record.cellKey)) return null;
-  const lastVisited = typeof record.lastVisited === 'string' && Number.isFinite(Date.parse(record.lastVisited))
-    ? new Date(record.lastVisited).toISOString()
-    : new Date(0).toISOString();
-  return { server: String(record.server), dimension: String(record.dimension), cellKey: record.cellKey, lastVisited };
+  try {
+    if (!record || typeof record !== 'object' || Array.isArray(record) || !record.server || !record.dimension || !validCellKey(record.cellKey)) return null;
+    const lastVisited = typeof record.lastVisited === 'string' && Number.isFinite(Date.parse(record.lastVisited))
+      ? new Date(record.lastVisited).toISOString()
+      : new Date(0).toISOString();
+    return { server: String(record.server), dimension: String(record.dimension), cellKey: record.cellKey, lastVisited };
+  } catch {
+    return null;
+  }
 }
 
 function mergeRecords(existing, incoming) {
