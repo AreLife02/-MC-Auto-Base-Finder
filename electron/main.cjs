@@ -98,8 +98,9 @@ async function scanAccountTargets(accountId, generation = discoveryGeneration.ge
     }
 
     discoveryErrorSignatures.delete(accountId);
-    const persisted = await targetStore.upsertWithChanges(found);
     if (!isCurrentScan()) return;
+    const persisted = await targetStore.upsertWithChanges(found, { isCurrent: isCurrentScan });
+    if (persisted.cancelled || !isCurrentScan()) return;
     const updated = persisted.targets;
     const newlyFound = persisted.newlyAdded;
     if (newlyFound.length) {
