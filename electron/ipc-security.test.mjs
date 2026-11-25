@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { isTrustedIpcSender } = require('./ipc-security.cjs');
+const { isTrustedIpcSender, isValidAccountId } = require('./ipc-security.cjs');
 
 function eventFor(url, options = {}) {
   const mainFrame = { url };
@@ -33,4 +33,11 @@ describe('IPC sender security', () => {
     const spoofed = eventFor('http://127.0.0.1:5173.evil.example/');
     expect(isTrustedIpcSender(spoofed, spoofed.sender, '', true)).toBe(false);
   });
+  it('accepts only generated version-4 profile identifiers', () => {
+    expect(isValidAccountId('d9428888-122b-4c31-a6b8-6a6e6a2f2a11')).toBe(true);
+    expect(isValidAccountId('../accounts.json')).toBe(false);
+    expect(isValidAccountId('not-a-uuid')).toBe(false);
+    expect(isValidAccountId(null)).toBe(false);
+  });
+
 });
