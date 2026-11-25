@@ -9,4 +9,9 @@ function isTrustedIpcSender(event, webContents, packagedRendererUrl, isDev = fal
   return url === packagedRendererUrl;
 }
 
-module.exports = { DEV_RENDERER_URL, isTrustedIpcSender };
+function isValidAccountId(value) {
+  return typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+module.exports = { DEV_RENDERER_URL, isTrustedIpcSender, isValidAccountId };
