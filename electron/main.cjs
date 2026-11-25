@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, clipboard } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
@@ -162,6 +162,12 @@ function registerIpc() {
     return true;
   });
   ipcMain.handle('bot:history', (_event, id) => chatHistory.get(id) || []);
+  ipcMain.handle('auth:open-microsoft', () => shell.openExternal('https://www.microsoft.com/link'));
+  ipcMain.handle('clipboard:write', (_event, value) => {
+    const text = String(value || '').slice(0, 64);
+    clipboard.writeText(text);
+    return true;
+  });
   ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged }));
 }
 
