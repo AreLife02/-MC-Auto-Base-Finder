@@ -99,12 +99,10 @@ async function scanAccountTargets(accountId, generation = discoveryGeneration.ge
     }
 
     discoveryErrorSignatures.delete(accountId);
-    const stored = await readTargets();
+    const persisted = await targetStore.upsertWithChanges(found);
     if (!isCurrentScan()) return;
-    const knownKeys = new Set(stored.map(targetKey));
-    const newlyFound = found.filter(item => !knownKeys.has(targetKey(item)));
-    const updated = await targetStore.upsert(found);
-    if (!isCurrentScan()) return;
+    const updated = persisted.targets;
+    const newlyFound = persisted.newlyAdded;
     if (newlyFound.length) {
       const activeServer = normalizeServer(account.host + ':' + account.port);
       for (const region of analyzeRegions(updated).filter(item => item.server === activeServer && item.score >= 65)) {
