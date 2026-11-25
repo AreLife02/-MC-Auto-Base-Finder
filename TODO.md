@@ -7,6 +7,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 ## Phase 1 — Desktop foundation
 - [x] Persistent local notification and history feed for bot status, new targets, high-priority regions, and RTP outcomes
 - [x] Event text redaction and bounded event-history storage
+- [x] Event history and exploration progress use atomic writes, serialized updates, and recovery from valid backups
 - [~] Optional per-profile Discord webhook delivery with Windows safeStorage encryption (live delivery and Windows secure-storage acceptance remain unverified)
 - [x] Electron main process with context isolation, sandbox, and scoped preload bridge
 - [x] React + TypeScript desktop UI and navigation
@@ -29,7 +30,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [~] Safe shutdown and cleanup across disconnect, stop, and app close, including bounded waiting for bot end events (runtime soak testing remains)
 
 ## Phase 3 — Permitted discovery and data
-- [x] Per-profile configurable RTP command with a continuous 30-second RTP → teleport confirmation → loaded-area wait → discovery scan loop; loop is single-flight per bot and supports cancellation (live server command compatibility remains unverified)
+- [x] Per-profile configurable RTP command with a continuous 30-second RTP → teleport confirmation → loaded-area wait → discovery scan loop; loop is single-flight per bot, handles death/disconnect/kick/connection errors, cleans listeners, and supports cancellation (live server command compatibility remains unverified)
 - [x] Inspect only blocks already present in the connected client's loaded-world representation
 - [x] Detect spawners, chests, trapped chests, barrels, and shulker boxes
 - [x] Periodic discovery scan with a bounded radius
