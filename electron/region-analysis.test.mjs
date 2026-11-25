@@ -21,6 +21,16 @@ describe('suspicious region analysis', () => {
     expect(regions.every(region => region.targetCount === 1 || region.targetCount === 2)).toBe(true);
   });
 
+  it('merges regions whose DNS hostnames differ only by case', () => {
+    const regions = analyzeRegions([
+      target('spawner', 10, 10, { server: 'Play.Example.COM:25565' }),
+      target('shulker', 12, 10, { server: 'play.example.com:25565' })
+    ]);
+    expect(regions).toHaveLength(1);
+    expect(regions[0].server).toBe('play.example.com:25565');
+    expect(regions[0].counts).toEqual({ spawner: 1, shulker: 1, container: 0 });
+  });
+
   it('scores mixed target clusters higher and explains the component counts', () => {
     const regions = analyzeRegions([
       target('spawner', 5, 5),
