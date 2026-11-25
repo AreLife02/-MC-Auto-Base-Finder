@@ -32,6 +32,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Ignore login, spawn, auth-code, chat, kick, error, and end events from replaced bot sessions
 - [x] Bounded stop waits remove bot disconnect listeners after either an end event or timeout
 - [x] A delayed stop completion cannot publish `offline` over a replacement session or a pending replacement startup; regression tests cover both cases.
+- [x] Profile removal is single-flight and blocks new bot starts until profile deletion and auth-cache cleanup finish; regression tests cover concurrent removal and lock release after errors.
 - [~] Safe shutdown and cleanup across disconnect, stop, and app close, including bounded waiting for bot end events (runtime soak testing remains)
 
 ## Phase 3 — Permitted discovery and data
