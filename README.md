@@ -1,6 +1,6 @@
 # MC Auto Base Finder
 
-> **Current implementation status:** The Electron/React desktop application, Microsoft device-code authentication, independent Mineflayer sessions, loaded-world target discovery, persistent target registry, region scoring, coordinate maps, Base Finder, continuous RTP discovery, activity history, optional encrypted Discord webhooks, bounded A* exploration, and in-process multi-bot coordination are implemented in source. Recent hardening adds malformed-record-safe backup recovery, cancellable single-flight exploration startup, stale bot-session event guards, stale discovery-generation checks, atomic target novelty detection across concurrent bot scans, cancellation-aware target persistence that discards stale scan generations before committing, trusted main-frame and UUID-validated IPC plus redirect-safe renderer navigation, protection against duplicate quit events bypassing graceful shutdown, flushing queued account-profile writes before exit, preventing a delayed stop completion from overwriting the status of a replacement bot session, and locking a profile against new bot starts while its removal is in progress. These latest changes have not yet passed CI. The last fully successful Windows CI run remains run `45688245097` on older commit `5be6db97ab31d68afa9c52f7f16d02dc3955a024`; its installer is not the current build. No live Minecraft server session or clean Windows 11 acceptance test has been performed. The Windows installer now uses a bundled branded `.ico` for the app, installer, and uninstaller. CI runs TypeScript, Vitest, and the renderer build on Ubuntu before a dependent Windows-only NSIS packaging job. It is not code-signed; Windows SmartScreen may show an unknown-publisher warning until a production signing certificate is configured.
+> **Current implementation status:** The Electron/React desktop application, Microsoft device-code authentication, independent Mineflayer sessions, loaded-world target discovery, persistent target registry, region scoring, coordinate maps, Base Finder, continuous RTP discovery, activity history, optional encrypted Discord webhooks, bounded A* exploration, and in-process multi-bot coordination are implemented in source. Recent hardening adds malformed-record-safe backup recovery, cancellable single-flight exploration startup, stale bot-session event guards, stale discovery-generation checks, atomic target novelty detection across concurrent bot scans, cancellation-aware target persistence that discards stale scan generations before committing, trusted main-frame and UUID-validated IPC plus redirect-safe renderer navigation, protection against duplicate quit events bypassing graceful shutdown, flushing queued account-profile writes before exit, preventing a delayed stop completion from overwriting the status of a replacement bot session, and locking a profile against new bot starts while its removal is in progress. The region analyzer now uses bounded spatial clustering rather than fixed grid cells, so nearby evidence on opposite sides of a former cell boundary can be evaluated together without allowing an unbounded chain of targets to form one region. These latest changes have not yet passed CI. The last fully successful Windows CI run remains run `45688245097` on older commit `5be6db97ab31d68afa9c52f7f16d02dc3955a024`; its installer is not the current build. No live Minecraft server session or clean Windows 11 acceptance test has been performed. The Windows installer now uses a bundled branded `.ico` for the app, installer, and uninstaller. CI runs TypeScript, Vitest, and the renderer build on Ubuntu before a dependent Windows-only NSIS packaging job. It is not code-signed; Windows SmartScreen may show an unknown-publisher warning until a production signing certificate is configured.
 
 ## Current capabilities
 
@@ -10,7 +10,7 @@
 - Send and receive chat per connected account.
 - Inspect spawners, chests, trapped chests, barrels, and shulker boxes within the configured scan radius, using only the connected client's loaded world.
 - Store and deduplicate discovered targets by server, dimension, and coordinates.
-- Search recorded targets and analyze 48-block regions using explainable heuristic scores with visible point-by-point reasons.
+- Search recorded targets and analyze nearby targets with bounded spatial clustering and explainable heuristic scores with visible point-by-point reasons.
 - Share server-scoped discovery results across bot profiles and paginate the target table to keep large result sets manageable.
 - View recorded targets, region markers, bot position, and the current exploration route on an X/Z coordinate map from both Discovery and the standalone Map page.
 - Review ranked, explainable suspicious regions in the Base Finder page, and see live target/region counts plus recent activity on the dashboard.
@@ -24,7 +24,7 @@
 ## Known limitations
 
 - Discovery cannot reveal hidden server data or inspect unloaded chunks.
-- Region scores indicate areas worth reviewing; they do not prove a player base exists.
+- Region scores indicate areas worth reviewing; they do not prove a player base exists. Clusters use a bounded horizontal neighborhood and may still split very large or irregular bases into multiple candidates.
 - The path planner is deliberately lightweight and conservative. Complex terrain, doors, fluids, entities, and server-side movement restrictions can still prevent progress.
 - Exploration movement has not been validated on a live Minecraft server. Use it only where server rules explicitly permit bots, movement, and discovery.
 - Multi-bot coordination is in-process only. Separate application instances do not share live reservations.
@@ -41,6 +41,7 @@
 - Local JSON persistence for profiles, discovered targets, and exploration progress
 - Configurable per-profile RTP commands with bounded teleport confirmation
 - Discovery validates every returned block position against the bot's actual scan radius and rejects malformed or duplicate region evidence
+- Region analysis uses server/dimension-isolated spatial clusters, bounded cluster extent, coordinate deduplication, and explainable score reasons
 - Mineflayer connection events from stopped, replaced, kicked, or failed sessions cannot revive stale UI or bot state
 - RTP listener registration and cleanup are failure-safe, and cancelled loops can restart after the active hop settles
 - Bounded local event history with serialized writes, filtering, and sensitive-value redaction
@@ -68,7 +69,7 @@ The installer output is written to `release/`. GitHub Actions produces the `mc-a
 
 ## Safety and server rules
 
-The application must not bypass anti-cheat, access hidden/unloaded world data, or automate actions prohibited by a server. Discovery and exploration must only be used where the server permits bot connections, alternate accounts (if used), scanning, and movement. The application must stop rather than guess when world data is unavailable or a route is unsafe.
+The application must not bypass anti-cheat, access hidden/unloaded chunks, or automate actions prohibited by a server. Discovery and exploration must only be used where the server permits bot connections, alternate accounts (if used), scanning, and movement. The application must stop rather than guess when world data is unavailable or a route is unsafe.
 
 ## Privacy
 
