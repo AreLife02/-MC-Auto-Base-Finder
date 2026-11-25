@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { validateAccountInput } from '../lib/validation';
 
 type Page = 'Dashboard' | 'Accounts' | 'Bot Manager' | 'Discovery' | 'Base Finder' | 'Map' | 'Notifications' | 'History' | 'Settings';
 const navigation: { label: Page; icon: string; group: string }[] = [
@@ -32,8 +33,10 @@ function App() {
   }, []);
 
   const onlineCount = useMemo(() => accounts.filter(a => a.status === 'online').length, [accounts]);
-  async function addAccount(event: React.FormEvent) {
+  async function addAccount(event: FormEvent) {
     event.preventDefault();
+    const validationError = validateAccountInput({ name: form.name, host: form.host, port: Number(form.port), version: form.version });
+    if (validationError) { setError(validationError); return; }
     setBusy(true); setError('');
     try {
       await window.mcFinder.addAccount({ name: form.name, host: form.host, port: Number(form.port), version: form.version });
@@ -89,7 +92,7 @@ function App() {
 
 function Dashboard({ accounts, onlineCount, onAdd }: { accounts: AccountProfile[]; onlineCount: number; onAdd: () => void }) {
   return <section>
-    <div className="welcome-row"><div><div className="eyebrow">OVERVIEW / WEDNESDAY, NOVEMBER 25</div><h1>Command center</h1><p>Your Minecraft discovery workspace at a glance.</p></div><button className="primary-button" onClick={onAdd}>＋ Add account</button></div>
+    <div className="welcome-row"><div><div className="eyebrow">OVERVIEW / {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase()}</div><h1>Command center</h1><p>Your Minecraft discovery workspace at a glance.</p></div><button className="primary-button" onClick={onAdd}>＋ Add account</button></div>
     <div className="hero-panel"><div className="hero-copy"><div className="live-label"><i /> PROJECT INITIALIZED</div><h2>Find what matters.<br/><span>Know where to look.</span></h2><p>A lightweight local control center for your Minecraft accounts and permitted world discovery.</p><button className="hero-button" onClick={onAdd}>Set up your first account <span>→</span></button></div><div className="hero-art"><div className="radar radar-one" /><div className="radar radar-two" /><div className="radar-core">⌖</div><span className="radar-dot dot-a" /><span className="radar-dot dot-b" /><span className="radar-dot dot-c" /><div className="radar-caption">SCANNING MODULE <b>STANDBY</b></div></div><div className="hero-grid" /></div>
     <div className="stats-grid">
       <Stat label="SAVED ACCOUNTS" value={accounts.length.toString().padStart(2, '0')} detail="Local profiles" icon="◎" />
