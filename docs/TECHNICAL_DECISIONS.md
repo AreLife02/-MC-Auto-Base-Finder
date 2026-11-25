@@ -25,3 +25,8 @@ Only inspect blocks/chunks already delivered to the bot by the server and curren
 ## Scale plan
 
 Do not launch many clients by default. Measure one bot first, then 2, 5, and 10, recording process memory, CPU, reconnect rate, and server policy. A 30-account data model is not evidence that 30 live connections are safe or performant.
+
+
+## Discovery scanner (first implementation)
+
+The first scanner uses Mineflayer's `bot.findBlocks` against the bot's current client-side world representation and verifies each returned position with `bot.blockAt`. It does not move the bot, request chunks, or inspect server-side state. It checks a 48-block radius every 8 seconds for mob spawners, chests, trapped chests, barrels, and colored shulker boxes. Results are de-duplicated by server, dimension, and coordinates and stored in the app's local `discovered-targets.json` file (up to 10,000 records). Discovery automatically stops when the bot disconnects or is stopped. This is a block-target finder, not yet a complete base-classification algorithm; local test-world and target-server integration tests remain required.
