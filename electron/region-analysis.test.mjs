@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { analyzeRegions, DEFAULT_CELL_SIZE } = require('./region-analysis.cjs');
+const target = (type, x, z, extra = {}) => ({
+  server: 'play.example:25565', dimension: 'minecraft:overworld',
+  type, x, y: 30, z, ...extra
+});
+
+describe('suspicious region analysis', () => {
+  it('groups targets by server, dimension and bounded map cell', () => {
+    const regions = analyzeRegions([
+      target('spawner', 10, 10),
+      target('container', 20, 20),
+      target('shulker', 100, 100),
+      target('spawner', 10, 10, { dimension: 'minecraft:the_nether' }),
+      target('spawner', 10, 10, { server: 'other.example:25565' })
+    ]);
+    expect(regions).toHaveLength(4);
+    expect(regions.every(region => region.targetCount === 1 || region.targetCount === 2)).toBe(true);
+  });
+
+  it('scores mixed target clusters higher and explains the component counts', () => {
+    const regions = analyzeRegions([
+      target('spawner', 5, 5),
+      target('spawner', 6, 5),
+      target('shulker', 8, 5),
+      target('shulker', 9, 5),
+      target('container', 10, 5),
+      target('container', 11, 5)
+    ]);
+    expect(regions).toHaveLength(1);
+    expect(regions[0].score).toBe(100);
+    expect(regions[0].level).toBe('very-high');
+    expect(regions[0].confidence).toBe('elevated');
+    expect(regions[0].counts).toEqual({ spawner: 2, shulker: 2, container: 2 });
+  });
+
+  it('does not label a single storage block as a confirmed base', () => {
+    const [region] = analyzeRegions([target('container', 1, 1)]);
+    expect(region.level).toBe('low');
+    expect(region.confidence).toBe('weak');
+    expect(region.score).toBe(4);
+  });
+
+  it('clamps the cell size and ignores malformed targets', () => {
+    expect(DEFAULT_CELL_SIZE).toBe(48);
+    const regions = analyzeRegions([null, {}, target('spawner', 1, 1)], { cellSize: 1 });
+    expect(regions).toHaveLength(1);
+  });
+});
