@@ -16,13 +16,23 @@ function analyzeRegions(targets, options = {}) {
     const counts = { spawner: 0, shulker: 0, container: 0 };
     for (const target of group.targets) if (Object.hasOwn(counts, target.type)) counts[target.type] += 1;
     const categories = Object.values(counts).filter(count => count > 0).length;
-    const score = Math.min(100,
-      Math.min(counts.spawner, 2) * 35 +
-      Math.min(counts.shulker, 3) * 15 +
-      Math.min(counts.container, 8) * 4 +
-      (categories >= 2 ? 10 : 0) +
-      (categories === 3 ? 10 : 0)
-    );
+    const scoreBreakdown = {
+      spawners: Math.min(counts.spawner, 2) * 35,
+      shulkers: Math.min(counts.shulker, 3) * 15,
+      containers: Math.min(counts.container, 8) * 4,
+      mixedCategories: categories >= 2 ? 10 : 0,
+      allCategories: categories === 3 ? 10 : 0
+    };
+    const rawScore = Object.values(scoreBreakdown).reduce((sum, value) => sum + value, 0);
+    const score = Math.min(100, rawScore);
+    const reasons = [];
+    if (scoreBreakdown.spawners) reasons.push(`${counts.spawner} spawner(s): +${scoreBreakdown.spawners}`);
+    if (scoreBreakdown.shulkers) reasons.push(`${counts.shulker} shulker box(es): +${scoreBreakdown.shulkers}`);
+    if (scoreBreakdown.containers) reasons.push(`${counts.container} container(s): +${scoreBreakdown.containers}`);
+    if (scoreBreakdown.mixedCategories) reasons.push('Multiple target categories: +10');
+    if (scoreBreakdown.allCategories) reasons.push('All three target categories: +10');
+    if (rawScore > 100) reasons.push(`Raw score ${rawScore} capped at 100`);
+    if (!reasons.length) reasons.push('No weighted target category matched');
     const level = score >= 85 ? 'very-high' : score >= 65 ? 'high' : score >= 35 ? 'medium' : 'low';
     const xs = group.targets.map(target => Number(target.x));
     const ys = group.targets.map(target => Number(target.y));
@@ -35,6 +45,7 @@ function analyzeRegions(targets, options = {}) {
       y: Math.round(ys.reduce((sum, value) => sum + value, 0) / ys.length),
       z: Math.round(zs.reduce((sum, value) => sum + value, 0) / zs.length),
       score,
+      reasons,
       level,
       confidence: score >= 65 ? 'elevated' : score >= 35 ? 'possible' : 'weak',
       counts,
