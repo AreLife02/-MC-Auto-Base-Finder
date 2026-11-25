@@ -37,7 +37,7 @@ describe('shared multi-bot exploration coordination', () => {
     expect(coordinator.getCompleted('server-b', 'overworld').has('4,5')).toBe(false);
   });
 
-  it.each([1, 2, 5, 10])('keeps %i concurrent bot work queues disjoint under a shared reservation load', botCount => {
+  it.each([1, 2, 5, 10, 30])('keeps %i concurrent bot work queues disjoint under a shared reservation load', botCount => {
     const coordinator = createExplorationCoordinator({ reservationTtlMs: 60000 });
     const assignments = new Map();
     for (let cell = 0; cell < 100; cell += 1) {
