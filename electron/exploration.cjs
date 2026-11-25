@@ -29,6 +29,7 @@ function isSafeTransition(getBlock, from, to) {
   const dx = Math.abs(to.x - from.x);
   const dz = Math.abs(to.z - from.z);
   const dy = to.y - from.y;
+  if (dx + dz === 0 && dy === 0) return isSafeStand(getBlock, to.x, to.y, to.z);
   if (dx + dz !== 1 || Math.abs(dy) > 1) return false;
   if (!isSafeStand(getBlock, to.x, to.y, to.z)) return false;
   // A one-block ascent needs extra headroom above the lower standing column.
