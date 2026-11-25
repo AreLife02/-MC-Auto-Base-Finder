@@ -1,10 +1,8 @@
-const TARGET_BLOCKS = new Set([
-  'spawner',
-  'mob_spawner',
-  'chest',
-  'trapped_chest',
-  'barrel'
-]);
+const TARGET_TYPES = [
+  { type: 'spawner', limit: 80 },
+  { type: 'shulker', limit: 40 },
+  { type: 'container', limit: 40 }
+];
 
 function classifyBlock(name) {
   if (name === 'spawner' || name === 'mob_spawner') return 'spawner';
@@ -19,38 +17,53 @@ function targetKey(target) {
 
 function scanLoadedTargets(bot, account, options = {}) {
   const maxDistance = Number.isInteger(options.maxDistance) ? Math.max(8, Math.min(options.maxDistance, 128)) : 48;
-  const count = Number.isInteger(options.count) ? Math.max(1, Math.min(options.count, 250)) : 120;
+  const countPerType = Number.isInteger(options.countPerType) ? Math.max(1, Math.min(options.countPerType, 100)) : null;
   if (!bot || !bot.entity || !bot.entity.position || typeof bot.findBlocks !== 'function' || typeof bot.blockAt !== 'function') {
     return [];
   }
+  if (!account || !account.id || !account.host || !Number.isInteger(account.port)) return [];
 
-  // Mineflayer searches its client-side world representation; no chunk requests,
-  // movement, pathfinding, or access to server-side/unloaded world data are made here.
-  const positions = bot.findBlocks({
-    matching: block => Boolean(block && classifyBlock(block.name)),
-    maxDistance,
-    count
-  });
+  // Query categories independently so nearby chests cannot consume the entire
+  // result limit and hide rare spawners or shulker boxes.
+  // Mineflayer searches only its client-side world representation: no movement,
+  // pathfinding, chunk requests, or access to unloaded/server-side world data.
+  const positionsByKey = new Map();
+  for (const targetType of TARGET_TYPES) {
+    const count = countPerType === null ? targetType.limit : countPerType;
+    const positions = bot.findBlocks({
+      matching: block => Boolean(block && classifyBlock(block.name) === targetType.type),
+      maxDistance,
+      count
+    });
+    for (const position of positions || []) {
+      if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y) || !Number.isFinite(position.z)) continue;
+      const key = [Math.floor(position.x), Math.floor(position.y), Math.floor(position.z)].join(',');
+      if (!positionsByKey.has(key)) positionsByKey.set(key, position);
+    }
+  }
 
+  const dimension = bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown';
+  const server = account.host + ':' + account.port;
+  const now = new Date().toISOString();
   const found = [];
-  for (const position of positions || []) {
+  for (const position of positionsByKey.values()) {
     const block = bot.blockAt(position);
     const type = classifyBlock(block && block.name);
     if (!type) continue;
     found.push({
       accountId: account.id,
-      server: account.host + ':' + account.port,
-      dimension: bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown',
+      server,
+      dimension,
       block: block.name,
       type,
       x: Math.floor(position.x),
       y: Math.floor(position.y),
       z: Math.floor(position.z),
-      firstSeen: new Date().toISOString(),
-      lastSeen: new Date().toISOString()
+      firstSeen: now,
+      lastSeen: now
     });
   }
   return found;
 }
 
-module.exports = { TARGET_BLOCKS, classifyBlock, targetKey, scanLoadedTargets };
+module.exports = { TARGET_TYPES, classifyBlock, targetKey, scanLoadedTargets };
