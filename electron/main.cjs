@@ -516,7 +516,7 @@ function registerIpc() {
     return account;
   });
   ipcMain.handle('accounts:remove', async (_event, id) => {
-    if (sessions.has(id)) await stopBot(id);
+    await stopBot(id);
     await accountStore.update(accounts => accounts.filter(account => account.id !== id));
     accountStatuses.delete(id);
     chatHistory.delete(id);
