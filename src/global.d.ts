@@ -8,6 +8,7 @@ declare global {
     port: number;
     version: string;
     rtpCommand?: string;
+    discordWebhookConfigured?: boolean;
     status: 'offline' | 'connecting' | 'online' | 'error';
     createdAt: string;
   }
@@ -82,6 +83,7 @@ declare global {
       addAccount: (input: { name: string; host: string; port: number; version: string }) => Promise<AccountProfile>;
       removeAccount: (id: string) => Promise<boolean>;
       setRtpCommand: (id: string, command: string) => Promise<AccountProfile>;
+      setDiscordWebhook: (id: string, webhook: string) => Promise<{ accountId: string; configured: boolean }>;
       startRtpDiscovery: (id: string) => Promise<{ started: boolean; position: { x: number; y: number; z: number }; dimension: string }>;
       cancelRtp: (id: string) => Promise<boolean>;
       startBot: (id: string) => Promise<{ started: boolean; alreadyRunning: boolean }>;
