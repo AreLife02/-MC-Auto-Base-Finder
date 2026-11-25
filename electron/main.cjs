@@ -63,7 +63,6 @@ const eventStore = createEventStore(path.join(app.getPath('userData'), 'events.j
 const explorationStore = createExplorationStore(path.join(app.getPath('userData'), 'exploration-progress.json'));
 const explorationCoordinator = createExplorationCoordinator();
 const readTargets = () => targetStore.read();
-const writeTargets = targets => targetStore.write(targets);
 
 async function scanAccountTargets(accountId, generation = discoveryGeneration.get(accountId), options = {}) {
   if (generation !== discoveryGeneration.get(accountId) || discoveryBusy.has(accountId)) return;
