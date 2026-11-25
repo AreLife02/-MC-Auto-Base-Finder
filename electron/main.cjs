@@ -6,7 +6,7 @@ const mineflayer = require('mineflayer');
 const { targetKey, scanLoadedTargets } = require('./discovery.cjs');
 const { createTargetStore } = require('./discovery-store.cjs');
 const { analyzeRegions } = require('./region-analysis.cjs');
-const { chooseExplorationRoute, findPath, isSafeStand } = require('./exploration.cjs');
+const { chooseExplorationRoute, findPath, isSafeStand, standY } = require('./exploration.cjs');
 const { createExplorationStore } = require('./exploration-store.cjs');
 
 const isDev = !app.isPackaged;
@@ -130,7 +130,7 @@ async function startExploration(accountId, options = {}) {
   const dimensionKey = bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown';
   const persistedVisited = await explorationStore.getVisited(serverKey, dimensionKey);
   if (!discoveryWasRunning) await startDiscovery(accountId);
-  const origin = { x: Math.floor(bot.entity.position.x), y: Math.floor(bot.entity.position.y), z: Math.floor(bot.entity.position.z) };
+  const origin = { x: Math.floor(bot.entity.position.x), y: standY(bot.entity.position.y), z: Math.floor(bot.entity.position.z) };
   const task = {
     bot, origin, route: null, routeIndex: 1, goal: null, cellKey: null, ownsDiscovery: !discoveryWasRunning,
     visited: persistedVisited, ring: 0, lastDistance: Infinity, lastProgressAt: Date.now(),
@@ -175,7 +175,7 @@ async function startExploration(accountId, options = {}) {
       return;
     }
     const current = bot.entity.position;
-    if (bot.entity.onGround && !isSafeStand((x, y, z) => readLoadedBlock(bot, x, y, z), Math.floor(current.x), Math.floor(current.y), Math.floor(current.z))) {
+    if (bot.entity.onGround && !isSafeStand((x, y, z) => readLoadedBlock(bot, x, y, z), Math.floor(current.x), standY(current.y), Math.floor(current.z))) {
       stopExploration(accountId, 'Current position is no longer safe; movement stopped');
       return;
     }
@@ -252,7 +252,7 @@ async function startExploration(accountId, options = {}) {
       bot.setControlState('back', false);
       bot.setControlState('left', false);
       bot.setControlState('right', false);
-      bot.setControlState('jump', next.y > Math.floor(current.y));
+      bot.setControlState('jump', next.y > standY(current.y));
       bot.setControlState('sprint', false);
     } catch (error) {
       stopExploration(accountId, 'Movement control failed: ' + (error.message || String(error)));
