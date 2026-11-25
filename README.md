@@ -40,6 +40,9 @@
 - Mineflayer for Minecraft Java sessions
 - Local JSON persistence for profiles, discovered targets, and exploration progress
 - Configurable per-profile RTP commands with bounded teleport confirmation
+- Discovery validates every returned block position against the bot's actual scan radius and rejects malformed or duplicate region evidence
+- Mineflayer connection events from stopped, replaced, kicked, or failed sessions cannot revive stale UI or bot state
+- RTP listener registration and cleanup are failure-safe, and cancelled loops can restart after the active hop settles
 - Bounded local event history with serialized writes, filtering, and sensitive-value redaction
 - Serialized account-profile updates with atomic writes and recovery from a valid local backup
 
