@@ -365,7 +365,6 @@ function startExploration(accountId, options = {}) {
         throw new Error('Bot disconnected while exploration was starting.');
       }
     };
-    const discoveryWasRunning = discoveryTimers.has(accountId);
     let ownsDiscovery = false;
     try {
       const accounts = await readAccounts();
@@ -376,7 +375,7 @@ function startExploration(accountId, options = {}) {
       const dimensionKey = bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown';
       const persistedVisited = await explorationStore.getVisited(serverKey, dimensionKey);
       ensureActive();
-      if (!discoveryWasRunning) {
+      if (!discoveryTimers.has(accountId)) {
         explorationStartingDiscovery.add(accountId);
         try {
           await startDiscovery(accountId);
