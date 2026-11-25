@@ -157,10 +157,13 @@ function createTargetStore(filePath, options = {}) {
     return operation;
   }
 
-  async function upsert(incoming) {
+  async function upsertWithChanges(incoming) {
     const operation = writeQueue.then(async () => {
       const current = await readDirect();
-      const merged = mergeTargets(current, incoming, limit);
+      const normalizedIncoming = mergeTargets([], incoming, limit);
+      const existingKeys = new Set(current.map(targetKey));
+      const newlyAdded = normalizedIncoming.filter(target => !existingKeys.has(targetKey(target)));
+      const merged = mergeTargets(current, normalizedIncoming, limit);
       await fs.mkdir(path.dirname(filePath), { recursive: true });
       const suffix = process.pid + '.' + randomUUID();
       await preserveValidPrimary(suffix);
@@ -172,17 +175,22 @@ function createTargetStore(filePath, options = {}) {
         await fs.rm(temporaryPath, { force: true }).catch(() => {});
         throw error;
       }
-      return merged;
+      return { targets: merged, newlyAdded };
     });
     writeQueue = operation.catch(() => {});
     return operation;
+  }
+
+  async function upsert(incoming) {
+    const result = await upsertWithChanges(incoming);
+    return result.targets;
   }
 
   function flush() {
     return writeQueue;
   }
 
-  return { read, write, upsert, flush, search: async filters => filterTargets(await read(), filters) };
+  return { read, write, upsert, upsertWithChanges, flush, search: async filters => filterTargets(await read(), filters) };
 }
 
 module.exports = { MAX_TARGETS, targetKey, normalizeTarget, mergeTargets, filterTargets, createTargetStore };
