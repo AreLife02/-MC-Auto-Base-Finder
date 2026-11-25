@@ -32,6 +32,7 @@ A local-first Windows desktop application for managing Minecraft Java account pr
 - Node.js main process with context isolation, sandboxing, and a scoped preload bridge
 - Mineflayer for Minecraft Java sessions
 - Local JSON persistence for profiles, discovered targets, and exploration progress
+- Serialized account-profile updates with atomic writes and recovery from a valid local backup
 
 ## Development
 
