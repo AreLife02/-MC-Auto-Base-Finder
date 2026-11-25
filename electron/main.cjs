@@ -113,6 +113,29 @@ function stopExploration(accountId, detail = 'Exploration stopped') {
   emitBotEvent(accountId, 'exploration-status', { explorationStatus: 'stopped', detail });
 }
 
+function getExplorationSnapshot(accountId) {
+  const task = explorationTasks.get(accountId);
+  if (!task) return {
+    explorationStatus: 'stopped',
+    detail: 'Exploration is stopped.',
+    position: null,
+    goal: null,
+    visitedCells: 0,
+    route: [],
+    dimension: null
+  };
+  const position = task.bot.entity && task.bot.entity.position;
+  return {
+    explorationStatus: 'moving',
+    detail: 'Exploration is active.',
+    position: position ? { x: position.x, y: position.y, z: position.z } : null,
+    goal: task.goal,
+    visitedCells: task.visited.size,
+    route: task.route ? task.route.slice(task.routeIndex, task.routeIndex + 200) : [],
+    dimension: task.bot.game && task.bot.game.dimension ? String(task.bot.game.dimension) : 'unknown'
+  };
+}
+
 function readLoadedBlock(bot, x, y, z) {
   try {
     const position = new bot.entity.position.constructor(x, y, z);
@@ -287,7 +310,7 @@ async function startExploration(accountId, options = {}) {
     maxDistance: task.maxDistance
   });
   tick();
-  return { started: true, alreadyRunning: false };
+  return { started: explorationTasks.has(accountId), alreadyRunning: false };
 }
 
 function authCacheDir(accountId) {
@@ -488,6 +511,7 @@ function registerIpc() {
   ipcMain.handle('targets:search', async (_event, filters) => targetStore.search(filters));
   ipcMain.handle('regions:list', async () => analyzeRegions(await readTargets()));
   ipcMain.handle('exploration:start', (_event, id, options) => startExploration(id, options));
+  ipcMain.handle('exploration:state', (_event, id) => getExplorationSnapshot(id));
   ipcMain.handle('exploration:stop', (_event, id) => { stopExploration(id, 'Stopped by user'); return true; });
   ipcMain.handle('discovery:start', (_event, id) => startDiscovery(id));
   ipcMain.handle('discovery:stop', (_event, id) => { stopDiscovery(id, 'Stopped by user'); return true; });
