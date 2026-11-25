@@ -212,13 +212,20 @@ async function startRtpDiscovery(accountId) {
   if (!initialSession || initialSession.status !== 'online' || !initialSession.bot.entity) {
     throw new Error('Connect this bot and wait until it is online before requesting RTP.');
   }
-  const accounts = await readAccounts();
-  sessionLifecycle.assertCanStart();
-  const account = accounts.find(item => item.id === accountId);
-  if (!account) throw new Error('Saved server profile was not found.');
-  const command = validateRtpCommand(account.rtpCommand);
   const task = { cancelled: false, loop: null, failure: null };
   rtpTasks.set(accountId, task);
+  let command;
+  try {
+    const accounts = await readAccounts();
+    sessionLifecycle.assertCanStart();
+    if (task.cancelled) throw new Error('RTP request cancelled.');
+    const account = accounts.find(item => item.id === accountId);
+    if (!account) throw new Error('Saved server profile was not found.');
+    command = validateRtpCommand(account.rtpCommand);
+  } catch (error) {
+    if (rtpTasks.get(accountId) === task) rtpTasks.delete(accountId);
+    throw error;
+  }
 
   const performHop = async () => {
     if (task.cancelled) throw new Error('RTP request cancelled.');
