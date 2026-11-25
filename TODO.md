@@ -33,7 +33,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Inspect only blocks already present in the connected client's loaded-world representation
 - [x] Detect spawners, chests, trapped chests, barrels, and shulker boxes
 - [x] Periodic discovery scan with a bounded radius
-- [x] Local target registry with coordinate deduplication and first/last-seen tracking
+- [x] Local target registry with coordinate deduplication, first/last-seen tracking, atomic writes, and recovery from a valid backup
 - [x] Search and filter recorded targets
 - [x] Share server-scoped discoveries across bot profiles and paginate the target list
 - [~] Automated coverage for classification, loaded-world scanning, storage, deduplication, and repeated RTP scheduling/cancellation (local test-world integration remains outstanding)
