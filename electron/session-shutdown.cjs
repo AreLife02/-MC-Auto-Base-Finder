@@ -1,8 +1,7 @@
-function shutdownSessions(sessions, timeoutMs = 1500) {
-  const entries = Array.from(sessions.entries());
+function waitForBotEnd(bot, timeoutMs = 1500, reason = 'Application closing') {
   const timeout = Number.isFinite(Number(timeoutMs)) ? Math.max(0, Number(timeoutMs)) : 1500;
 
-  return Promise.all(entries.map(([accountId, session]) => new Promise(resolve => {
+  return new Promise(resolve => {
     let settled = false;
     let timer;
 
@@ -10,27 +9,34 @@ function shutdownSessions(sessions, timeoutMs = 1500) {
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
-      if (session.bot && typeof session.bot.removeListener === 'function') {
-        session.bot.removeListener('end', finish);
-      }
-      resolve(accountId);
+      if (bot && typeof bot.removeListener === 'function') bot.removeListener('end', finish);
+      resolve();
     };
 
-    session.stopRequested = true;
     timer = setTimeout(finish, timeout);
-
-    if (!session.bot || typeof session.bot.quit !== 'function') {
+    if (!bot || typeof bot.quit !== 'function') {
       finish();
       return;
     }
 
-    if (typeof session.bot.once === 'function') session.bot.once('end', finish);
+    if (typeof bot.once === 'function') bot.once('end', finish);
     try {
-      session.bot.quit('Application closing');
+      bot.quit(reason);
     } catch {
       finish();
     }
-  }))).then(accountIds => {
+  });
+}
+
+function shutdownSessions(sessions, timeoutMs = 1500) {
+  const entries = Array.from(sessions.entries());
+  const timeout = Number.isFinite(Number(timeoutMs)) ? Math.max(0, Number(timeoutMs)) : 1500;
+
+  return Promise.all(entries.map(async ([accountId, session]) => {
+    session.stopRequested = true;
+    await waitForBotEnd(session.bot, timeout, 'Application closing');
+    return accountId;
+  })).then(accountIds => {
     for (const [accountId, session] of entries) {
       if (sessions.get(accountId) === session) sessions.delete(accountId);
     }
@@ -38,4 +44,4 @@ function shutdownSessions(sessions, timeoutMs = 1500) {
   });
 }
 
-module.exports = { shutdownSessions };
+module.exports = { waitForBotEnd, shutdownSessions };
