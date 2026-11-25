@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const require = createRequire(import.meta.url);
-const { createAccountStore } = require('./account-store.cjs');
+const { createAccountStore, normalizeAccounts } = require('./account-store.cjs');
 let directories = [];
 
 afterEach(async () => {
@@ -20,6 +20,10 @@ async function temporaryStore() {
 }
 
 describe('serialized account persistence', () => {
+  it('filters malformed profile records while retaining valid profiles', () => {
+    expect(normalizeAccounts([{ id: 'valid', name: 'Valid' }, null, {}, { id: 42 }])).toEqual([{ id: 'valid', name: 'Valid' }]);
+    expect(() => normalizeAccounts([{ invalid: true }])).toThrow('no valid account profiles');
+  });
   it('keeps concurrent account additions instead of overwriting each other', async () => {
     const { file } = await temporaryStore();
     const store = createAccountStore(file);
@@ -61,6 +65,19 @@ describe('serialized account persistence', () => {
     await store.write([{ id: 'a', name: 'Alpha updated' }]);
     await rm(file);
     expect((await store.read())[0].name).toBe('Alpha');
+  });
+
+  it('recovers a nonempty primary array with no valid profiles without overwriting its backup', async () => {
+    const { file } = await temporaryStore();
+    const store = createAccountStore(file);
+    await store.write([{ id: 'a', name: 'Alpha' }]);
+    await store.write([{ id: 'a', name: 'Alpha updated' }]);
+    await writeFile(file, JSON.stringify([{ invalid: true }, { id: 42 }]), 'utf8');
+
+    expect((await store.read()).map(account => account.name)).toEqual(['Alpha']);
+    await store.update(accounts => [...accounts, { id: 'b', name: 'Beta' }]);
+    expect((await store.read()).map(account => account.id).sort()).toEqual(['a', 'b']);
+    expect(JSON.parse(await readFile(file + '.bak', 'utf8'))[0].name).toBe('Alpha');
   });
 
   it('does not silently replace malformed account data when no backup exists', async () => {
