@@ -41,6 +41,7 @@ describe('safe loaded-world exploration planner', () => {
       ? { name: 'stone', boundingBox: 'block' }
       : base(x, y, z);
     expect(isSafeTransition(world, { x: 0, y: 1, z: 0 }, { x: 1, y: 2, z: 0 })).toBe(false);
+    expect(isSafeTransition(world, { x: 1, y: 2, z: 0 }, { x: 0, y: 1, z: 0 })).toBe(true);
     const path = findPath({ x: 0, y: 1, z: 0 }, { x: 1, y: 2, z: 0 }, world);
     expect(path).not.toBeNull();
     expect(path[1]).not.toEqual({ x: 1, y: 2, z: 0 });
