@@ -25,6 +25,10 @@ describe('serialized account persistence', () => {
     expect(normalizeAccounts([profile('valid', 'Valid'), null, {}, { id: 42 }])).toEqual([profile('valid', 'Valid')]);
     expect(() => normalizeAccounts([{ invalid: true }])).toThrow('no valid account profiles');
   });
+  it('rejects profile hosts containing whitespace or URL path separators', () => {
+    expect(() => normalizeAccounts([{ ...profile('valid', 'Valid'), host: 'play example.net' }])).toThrow('no valid account profiles');
+    expect(() => normalizeAccounts([{ ...profile('valid', 'Valid'), host: 'example.net/path' }])).toThrow('no valid account profiles');
+  });
   it('keeps concurrent account additions instead of overwriting each other', async () => {
     const { file } = await temporaryStore();
     const store = createAccountStore(file);
