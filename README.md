@@ -7,6 +7,7 @@ A local-first Windows desktop application for managing Minecraft Java account pr
 ## Current capabilities
 
 - Manage multiple saved Minecraft Java profiles and independent bot sessions.
+- Shut down active bot sessions gracefully with a bounded wait for disconnect events when the application closes.
 - Connect using Mineflayer and Microsoft device-code authentication.
 - Send and receive chat per connected account.
 - Inspect spawners, chests, trapped chests, barrels, and shulker boxes within the configured scan radius, using only the connected client's loaded world.
