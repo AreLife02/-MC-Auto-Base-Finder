@@ -30,8 +30,10 @@ export default function Discovery({ accounts }: Props) {
   const [targetPage, setTargetPage] = useState(0);
 
   useEffect(() => {
-    window.mcFinder.getTargets().then(setTargets).catch(error => setDetail(String(error)));
-    window.mcFinder.getRegions().then(setRegions).catch(error => setDetail(String(error)));
+    let active = true;
+    window.mcFinder.getTargets().then(items => { if (active) setTargets(items); }).catch(error => { if (active) setDetail(String(error)); });
+    window.mcFinder.getRegions().then(items => { if (active) setRegions(items); }).catch(error => { if (active) setDetail(String(error)); });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -88,7 +90,9 @@ export default function Discovery({ accounts }: Props) {
           .slice(0, 10000);
       });
     }
-    if (event.type === 'discovery-targets') window.mcFinder.getRegions().then(setRegions).catch(() => {});
+    if (event.type === 'discovery-targets' && (event.newCount || 0) > 0) {
+      window.mcFinder.getRegions().then(setRegions).catch(() => {});
+    }
     if (event.accountId !== selectedId) return;
     if (event.type === 'exploration-status' && event.explorationStatus) {
       setExplorationStatus(event.explorationStatus === 'stopped' ? 'stopped' : event.explorationStatus);
