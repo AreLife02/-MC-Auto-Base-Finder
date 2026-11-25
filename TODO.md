@@ -20,10 +20,10 @@ Status labels: `[x]` implemented in source, `[ ]` not implemented, `[~]` partial
 
 ## Phase 3 — Permitted discovery
 - [ ] Confirm target server rules permit bot connections and block scanning before enabling
-- [ ] Inspect only chunk/block data delivered to the connected client
-- [ ] Local test-world integration tests for block identification
-- [ ] SQLite target store and coordinate de-duplication
-- [ ] Discovery task queue; no movement/pathfinding by default
+- [x] Inspect target blocks through the connected client's loaded-world representation (no movement or chunk requests)
+- [~] Unit tests for target classification and loaded-world scan adapter (local test-world integration still pending)
+- [~] Local JSON target store and coordinate de-duplication (SQLite migration only if justified)
+- [x] Single-bot periodic discovery task; no movement/pathfinding (48-block radius, 8-second interval)
 
 ## Phase 4 — Visualization and notifications
 - [ ] Evaluate Prismarine Viewer compatibility and resource cost
