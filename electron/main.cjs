@@ -101,6 +101,7 @@ function stopExploration(accountId, detail = 'Exploration stopped') {
     clearInterval(task.timer);
     stopControls(task.bot);
     explorationTasks.delete(accountId);
+    if (task.ownsDiscovery) stopDiscovery(accountId, 'Exploration ended; its automatic discovery scan was stopped');
   }
   emitBotEvent(accountId, 'exploration-status', { explorationStatus: 'stopped', detail });
 }
@@ -121,6 +122,8 @@ async function startExploration(accountId, options = {}) {
     throw new Error('Connect this bot and wait until it is online before starting exploration.');
   }
   const bot = session.bot;
+  const discoveryWasRunning = discoveryTimers.has(accountId);
+  if (!discoveryWasRunning) await startDiscovery(accountId);
   const accounts = await readAccounts();
   const account = accounts.find(item => item.id === accountId);
   if (!account) throw new Error('Saved server profile was not found.');
@@ -129,7 +132,7 @@ async function startExploration(accountId, options = {}) {
   const persistedVisited = await explorationStore.getVisited(serverKey, dimensionKey);
   const origin = { x: Math.floor(bot.entity.position.x), y: Math.floor(bot.entity.position.y), z: Math.floor(bot.entity.position.z) };
   const task = {
-    bot, origin, route: null, routeIndex: 1, goal: null, cellKey: null,
+    bot, origin, route: null, routeIndex: 1, goal: null, cellKey: null, ownsDiscovery: !discoveryWasRunning,
     visited: persistedVisited, ring: 0, lastDistance: Infinity, lastProgressAt: Date.now(),
     stuckAttempts: 0, maxDistance: Math.max(32, Math.min(Number(options.maxDistance) || 128, 256)),
     radius: Math.max(6, Math.min(Number(options.radius) || 8, 16)), timer: null
