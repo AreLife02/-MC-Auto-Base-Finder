@@ -11,10 +11,11 @@ const { createExplorationStore } = require('./exploration-store.cjs');
 const { createExplorationCoordinator } = require('./exploration-coordinator.cjs');
 const { createAccountStore } = require('./account-store.cjs');
 const { shutdownSessions } = require('./session-shutdown.cjs');
+const { createSessionLifecycle } = require('./session-lifecycle.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
-let quitInProgress = false;
+const sessionLifecycle = createSessionLifecycle();
 const sessions = new Map();
 const accountStatuses = new Map();
 const chatHistory = new Map();
@@ -389,7 +390,7 @@ function clearReconnect(accountId, resetAttempts = false) {
 }
 
 function scheduleReconnect(accountId) {
-  if (reconnectTimers.has(accountId) || sessions.has(accountId)) return;
+  if (!sessionLifecycle.canStart() || reconnectTimers.has(accountId) || sessions.has(accountId)) return;
   const attempts = reconnectAttempts.get(accountId) || 0;
   if (attempts >= MAX_RECONNECT_ATTEMPTS) {
     setAccountStatus(accountId, 'error', 'Reconnect limit reached. Start the bot manually to try again.');
@@ -412,14 +413,17 @@ function scheduleReconnect(accountId) {
 }
 
 async function startBot(accountId) {
+  sessionLifecycle.assertCanStart();
   clearReconnect(accountId);
   const accounts = await readAccounts();
+  sessionLifecycle.assertCanStart();
   const account = accounts.find(item => item.id === accountId);
   if (!account) throw new Error('Saved account profile was not found.');
   if (sessions.has(accountId)) return { started: true, alreadyRunning: true };
 
   const authDirectory = authCacheDir(accountId);
   await fs.mkdir(authDirectory, { recursive: true });
+  sessionLifecycle.assertCanStart();
   setAccountStatus(accountId, 'connecting', 'Starting Microsoft device-code authentication');
 
   let bot;
@@ -599,13 +603,12 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', event => {
+  if (!sessionLifecycle.beginShutdown()) return;
   for (const accountId of reconnectTimers.keys()) clearReconnect(accountId, true);
   for (const accountId of discoveryTimers.keys()) stopDiscovery(accountId, 'Application closing');
   for (const accountId of explorationTasks.keys()) stopExploration(accountId, 'Application closing');
   if (sessions.size === 0) return;
   event.preventDefault();
-  if (quitInProgress) return;
-  quitInProgress = true;
   const closingAccounts = Array.from(sessions.keys());
   shutdownSessions(sessions, 1500).finally(() => {
     for (const accountId of closingAccounts) setAccountStatus(accountId, 'offline', 'Application closing');
