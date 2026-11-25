@@ -3,7 +3,30 @@ import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { waitForBotEnd, shutdownSessions } = require('./session-shutdown.cjs');
+const { waitForBotEnd, shutdownSessions, canPublishStoppedStatus } = require('./session-shutdown.cjs');
+const { createSessionStartManager } = require('./session-start-manager.cjs');
+
+
+describe('stopped-session status publication', () => {
+  it('does not publish offline while a replacement session exists', () => {
+    const sessions = new Map([['account-1', { status: 'connecting' }]]);
+    expect(canPublishStoppedStatus('account-1', sessions, createSessionStartManager())).toBe(false);
+  });
+
+  it('does not publish offline while a replacement session is starting', () => {
+    const sessions = new Map();
+    const starts = createSessionStartManager();
+    let release;
+    const pending = starts.start('account-1', () => new Promise(resolve => { release = resolve; }));
+    expect(canPublishStoppedStatus('account-1', sessions, starts)).toBe(false);
+    release();
+    return pending;
+  });
+
+  it('publishes offline when no session or replacement startup remains', () => {
+    expect(canPublishStoppedStatus('account-1', new Map(), createSessionStartManager())).toBe(true);
+  });
+});
 
 describe('graceful bot session shutdown', () => {
   it('removes the end listener after a normal bot disconnect', async () => {
