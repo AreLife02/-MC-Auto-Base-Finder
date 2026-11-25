@@ -11,6 +11,15 @@ declare global {
     status: 'offline' | 'connecting' | 'online' | 'error';
     createdAt: string;
   }
+  interface AppEvent {
+    id: string;
+    type: 'bot-status' | 'target-found' | 'rtp' | 'discovery-error' | 'exploration' | 'app-error';
+    level: 'info' | 'success' | 'warning' | 'error';
+    title: string;
+    detail: string;
+    accountId: string;
+    at: string;
+  }
   interface BotEvent {
     accountId: string;
     type: 'status' | 'chat' | 'auth-code' | 'rtp-status' | 'discovery-targets' | 'discovery-status' | 'exploration-status' | 'exploration-position' | 'bot-position';
@@ -81,6 +90,8 @@ declare global {
       getChatHistory: (id: string) => Promise<ChatEntry[]>;
       getTargets: () => Promise<DiscoveryTarget[]>;
       getRegions: () => Promise<DiscoveryRegion[]>;
+      getEvents: (filters?: { accountId?: string; level?: string; limit?: number }) => Promise<AppEvent[]>;
+      onAppEvent: (callback: (event: AppEvent) => void) => () => void;
       startExploration: (id: string, options?: { radius?: number; maxDistance?: number }) => Promise<{ started: boolean; alreadyRunning: boolean }>;
       stopExploration: (id: string) => Promise<boolean>;
       getExplorationState: (id: string) => Promise<{ explorationStatus: 'moving' | 'stopped'; detail: string; position: { x: number; y: number; z: number } | null; goal: { x: number; y: number; z: number } | null; visitedCells: number; route: Array<{ x: number; y: number; z: number }>; dimension: string | null }>;
