@@ -47,7 +47,9 @@ describe('scanLoadedTargets', () => {
     expect(found).toHaveLength(2);
     expect(found.map(item => item.type)).toEqual(['spawner', 'shulker']);
     expect(found[0]).toMatchObject({ accountId: 'account-1', server: 'play.example:25565', dimension: 'minecraft:overworld', x: 1, y: 20, z: 3 });
-    expect(bot.findBlocks).toHaveBeenCalledWith(expect.objectContaining({ maxDistance: 48, count: 120 }));
+    expect(bot.findBlocks).toHaveBeenCalledTimes(3);
+    expect(bot.findBlocks.mock.calls.map(([options]) => options.count)).toEqual([80, 40, 40]);
+    expect(bot.findBlocks.mock.calls.every(([options]) => options.maxDistance === 48)).toBe(true);
   });
 
   it('does not scan if the bot has no spawned entity', () => {
