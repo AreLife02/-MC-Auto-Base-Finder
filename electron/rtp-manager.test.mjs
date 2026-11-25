@@ -74,6 +74,17 @@ describe('configurable RTP manager', () => {
     }
   });
 
+  it('cleans up listeners and releases the account lock when sending the command throws', async () => {
+    const manager = createRtpManager();
+    const bot = fakeBot();
+    bot.chat.mockImplementation(() => { throw new Error('socket is closed'); });
+    await expect(manager.start('a', bot, '/rtp')).rejects.toThrow('Unable to send RTP command: socket is closed');
+    expect(manager.has('a')).toBe(false);
+    for (const event of ['move', 'spawn', 'respawn', 'death', 'end', 'kicked', 'error']) {
+      expect(bot.listenerCount(event)).toBe(0);
+    }
+  });
+
   it('times out without a teleport and allows retry', async () => {
     vi.useFakeTimers();
     try {
