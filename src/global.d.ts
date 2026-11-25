@@ -52,6 +52,7 @@ declare global {
       sendChat: (id: string, message: string) => Promise<boolean>;
       getChatHistory: (id: string) => Promise<ChatEntry[]>;
       getTargets: () => Promise<DiscoveryTarget[]>;
+      searchTargets: (filters?: { query?: string; type?: string; server?: string; dimension?: string; offset?: number; limit?: number }) => Promise<{ total: number; targets: DiscoveryTarget[] }>;
       startDiscovery: (id: string) => Promise<{ started: boolean; alreadyRunning: boolean }>;
       stopDiscovery: (id: string) => Promise<boolean>;
       openMicrosoftLink: () => Promise<void>;
