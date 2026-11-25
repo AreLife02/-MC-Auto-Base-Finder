@@ -12,7 +12,7 @@ A local-first Windows desktop application for managing Minecraft Java account pr
 - Send and receive chat per connected account.
 - Inspect spawners, chests, trapped chests, barrels, and shulker boxes within the configured scan radius, using only the connected client's loaded world.
 - Store and deduplicate discovered targets by server, dimension, and coordinates.
-- Search recorded targets and analyze 48-block regions using explainable heuristic scores.
+- Search recorded targets and analyze 48-block regions using explainable heuristic scores with visible point-by-point reasons.
 - Share server-scoped discovery results across bot profiles and paginate the target table to keep large result sets manageable.
 - View recorded targets, region markers, bot position, and the current exploration route on an X/Z coordinate map.
 - Optionally start bounded exploration. The planner treats unknown/unloaded blocks as unsafe, checks footing and body clearance, rejects known hazards, validates transitions, limits travel from the starting point, and stops when it cannot find a safe route.
