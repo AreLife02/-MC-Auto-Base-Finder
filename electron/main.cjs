@@ -707,7 +707,7 @@ async function startBotInternal(accountId, isCancelled) {
   const session = { bot, status: 'connecting', stopRequested: false, kicked: false, connectionFailed: false, dead: false, resumeDiscoveryAfterRespawn: false };
   sessions.set(accountId, session);
   const isCurrentSession = () => sessions.get(accountId) === session;
-  const canHandleEvent = () => canHandleSessionEvent(sessions, accountId, session);
+  const canHandleEvent = options => canHandleSessionEvent(sessions, accountId, session, options);
   bot.on('login', () => {
     if (!canHandleEvent()) return;
     session.status = 'connecting';
@@ -736,7 +736,7 @@ async function startBotInternal(accountId, isCancelled) {
     setAccountStatus(accountId, 'recovering', 'Bot died. Waiting for the server to respawn this client.');
   });
   bot.on('respawn', () => {
-    if (!canHandleEvent() || !session.dead) return;
+    if (!canHandleEvent({ allowDead: true }) || !session.dead) return;
     session.dead = false;
     session.status = 'online';
     setAccountStatus(accountId, 'online', 'Bot respawned successfully.');
