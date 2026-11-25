@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -59,5 +59,27 @@ describe('local application event history', () => {
     expect(reopened).toHaveLength(100);
     expect(reopened[0].title).toBe('Event 109');
     expect(reopened[99].title).toBe('Event 10');
+  });
+
+  it('recovers a corrupted primary history from its last valid backup', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-events-backup-'));
+    directories.push(directory);
+    const file = join(directory, 'events.json');
+    const store = createEventStore(file);
+    await store.append({ type: 'bot-status', title: 'First event' });
+    await store.append({ type: 'bot-status', title: 'Second event' });
+    const backup = JSON.parse(await readFile(file + '.bak', 'utf8'));
+    expect(backup.map(event => event.title)).toEqual(['First event']);
+    await writeFile(file, '{broken json', 'utf8');
+    expect((await createEventStore(file).list()).map(event => event.title)).toEqual(['First event']);
+  });
+
+  it('does not silently replace event history when both primary and backup are corrupt', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-events-corrupt-'));
+    directories.push(directory);
+    const file = join(directory, 'events.json');
+    await writeFile(file, 'not-json', 'utf8');
+    await writeFile(file + '.bak', '{}', 'utf8');
+    await expect(createEventStore(file).list()).rejects.toThrow('backup');
   });
 });
