@@ -13,6 +13,7 @@ describe('optional Discord webhook delivery', () => {
     expect(() => validateDiscordWebhookUrl('https://evil.example/api/webhooks/1/token')).toThrow('HTTPS');
     expect(() => validateDiscordWebhookUrl('https://discord.com/channels/1/2')).toThrow('HTTPS');
     expect(() => validateDiscordWebhookUrl(valid + '?wait=true')).toThrow('HTTPS');
+    expect(() => validateDiscordWebhookUrl(valid.replace('discord.com/', 'discord.com:444/'))).toThrow('HTTPS');
   });
 
   it('prevents mention parsing and bounds outgoing content', () => {
