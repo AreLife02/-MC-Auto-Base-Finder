@@ -70,7 +70,7 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
             <div className="account-avatar">{account.name.slice(0,1).toUpperCase()}</div>
             <div className="account-main"><strong>{account.name}</strong><small>{account.host}:{account.port}</small><span className={'bot-state ' + account.status}>{account.status}</span></div>
             <div className="bot-controls">
-              {account.status === 'online' || account.status === 'connecting' ? <button className="mini-button stop" disabled={busyId === account.id} onClick={e => { e.stopPropagation(); stop(account.id); }}>Stop</button> :
+              {account.status === 'online' || account.status === 'connecting' || account.status === 'recovering' ? <button className="mini-button stop" disabled={busyId === account.id} onClick={e => { e.stopPropagation(); stop(account.id); }}>Stop</button> :
                 <button className="mini-button start" disabled={busyId === account.id} onClick={e => { e.stopPropagation(); start(account.id); }}>{busyId === account.id ? '…' : 'Start'}</button>}
             </div>
           </div>)}
