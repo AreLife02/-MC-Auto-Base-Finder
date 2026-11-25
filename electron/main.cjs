@@ -180,6 +180,7 @@ function stopExploration(accountId, detail = 'Exploration stopped') {
     if (task.ownsDiscovery) stopDiscovery(accountId, 'Exploration ended; its automatic discovery scan was stopped');
   }
   emitBotEvent(accountId, 'exploration-status', { explorationStatus: 'stopped', detail });
+  return Boolean(task || cancelledStart);
 }
 
 function getExplorationSnapshot(accountId) {
@@ -343,11 +344,11 @@ function startExploration(accountId, options = {}) {
   return explorationStartManager.start(accountId, async isCancelled => {
     sessionLifecycle.assertCanStart();
     if (isCancelled()) throw new Error('Exploration start was cancelled.');
-  if (explorationTasks.has(accountId)) return { started: true, alreadyRunning: true };
-  const session = sessions.get(accountId);
-  if (!session || session.status !== 'online' || !session.bot.entity) {
-    throw new Error('Connect this bot and wait until it is online before starting exploration.');
-  }
+    if (explorationTasks.has(accountId)) return { started: true, alreadyRunning: true };
+    const session = sessions.get(accountId);
+    if (!session || session.status !== 'online' || !session.bot.entity) {
+      throw new Error('Connect this bot and wait until it is online before starting exploration.');
+    }
     const bot = session.bot;
     const ensureActive = () => {
       sessionLifecycle.assertCanStart();
@@ -380,7 +381,7 @@ function startExploration(accountId, options = {}) {
       const currentDimension = bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown';
       if (currentDimension !== dimensionKey) throw new Error('Dimension changed while exploration was starting.');
       const origin = { x: bot.entity.position.x, y: standY(bot.entity.position.y), z: bot.entity.position.z };
-  const task = {
+      const task = {
     bot, origin, route: null, routeIndex: 1, goal: null, cellKey: null, ownsDiscovery,
     serverKey, dimensionKey,
     visited: persistedVisited, ring: 0, lastDistance: Infinity, lastProgressAt: Date.now(),
@@ -545,7 +546,7 @@ function startExploration(accountId, options = {}) {
     maxDistance: task.maxDistance
   });
   tick();
-      return { started: explorationTasks.has(accountId), alreadyRunning: false };
+          return { started: explorationTasks.has(accountId), alreadyRunning: false };
     } catch (error) {
       if (ownsDiscovery && !explorationTasks.has(accountId)) {
         stopDiscovery(accountId, 'Exploration startup failed or was cancelled');
