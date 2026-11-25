@@ -5,7 +5,7 @@ const MAX_TIMEOUT_MS = 45000;
 function validateRtpCommand(command) {
   const value = String(command || '').trim();
   if (!value) throw new Error('Configure an RTP command for this server first.');
-  if (value.length > 128 || !value.startsWith('/') || /[\r\n]/.test(value)) {
+  if (value.length > 128 || !value.startsWith('/') || /[\\r\\n]/.test(value)) {
     throw new Error('RTP command must be a single slash command of at most 128 characters.');
   }
   return value;
@@ -34,16 +34,19 @@ function createRtpManager(options = {}) {
     return new Promise((resolve, reject) => {
       let settled = false;
       let timer;
+      let taskRecord;
+
       const cleanup = () => {
-        if (timer) cancel(timer);
-        bot.removeListener('move', check);
-        bot.removeListener('spawn', check);
-        bot.removeListener('respawn', check);
-        bot.removeListener('death', onDeath);
-        bot.removeListener('end', onEnd);
-        bot.removeListener('kicked', onKicked);
-        bot.removeListener('error', onError);
-        tasks.delete(accountId);
+        if (timer !== undefined && timer !== null) {
+          try { cancel(timer); } catch {}
+        }
+        for (const [event, listener] of [
+          ['move', check], ['spawn', check], ['respawn', check],
+          ['death', onDeath], ['end', onEnd], ['kicked', onKicked], ['error', onError]
+        ]) {
+          try { bot.removeListener(event, listener); } catch {}
+        }
+        if (tasks.get(accountId) === taskRecord) tasks.delete(accountId);
       };
       const finish = (error, result) => {
         if (settled) return;
@@ -76,19 +79,20 @@ function createRtpManager(options = {}) {
         }
       };
 
-      tasks.set(accountId, { cancel: () => finish(new Error('RTP request cancelled.')) });
-      bot.on('move', check);
-      bot.on('spawn', check);
-      bot.on('respawn', check);
-      bot.on('death', onDeath);
-      bot.on('end', onEnd);
-      bot.on('kicked', onKicked);
-      bot.on('error', onError);
-      timer = schedule(() => finish(new Error('RTP timed out; no teleport was confirmed. Check the configured command and server response.')), timeoutMs);
+      taskRecord = { cancel: () => finish(new Error('RTP request cancelled.')) };
+      tasks.set(accountId, taskRecord);
       try {
+        bot.on('move', check);
+        bot.on('spawn', check);
+        bot.on('respawn', check);
+        bot.on('death', onDeath);
+        bot.on('end', onEnd);
+        bot.on('kicked', onKicked);
+        bot.on('error', onError);
+        timer = schedule(() => finish(new Error('RTP timed out; no teleport was confirmed. Check the configured command and server response.')), timeoutMs);
         bot.chat(command);
       } catch (error) {
-        finish(new Error('Unable to send RTP command: ' + (error.message || String(error))));
+        finish(new Error('Unable to initialize RTP request: ' + (error.message || String(error))));
       }
     });
   }
