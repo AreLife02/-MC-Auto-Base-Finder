@@ -79,6 +79,7 @@ function App() {
         </section> :
         page === 'Bot Manager' ? <BotManager accounts={accounts} onRefresh={refresh} onGoAccounts={() => setPage('Accounts')} /> :
         page === 'Discovery' ? <Discovery accounts={accounts} /> :
+        page === 'Base Finder' ? <BaseFinder accounts={accounts} /> :
         page === 'Settings' ? <Settings accounts={accounts} onRefresh={refresh} /> :
         page === 'Notifications' || page === 'History' ? <EventLog page={page} /> :
         <ComingSoon page={page} />}
@@ -175,6 +176,47 @@ function Settings({ accounts, onRefresh }: { accounts: AccountProfile[]; onRefre
       {webhookMessage && <div className={webhookMessage.includes('securely') || webhookMessage.includes('removed') ? 'notice' : 'error-banner'}>{webhookMessage}</div>}
     </form>
     <div className="notice"><strong>Safety:</strong> Configure RTP only on servers that explicitly allow bot commands and discovery. Discord delivery is opt-in and uses a securely stored webhook.</div>
+  </section>;
+}
+
+function BaseFinder({ accounts }: { accounts: AccountProfile[] }) {
+  const [regions, setRegions] = useState<DiscoveryRegion[]>([]);
+  const [selectedServer, setSelectedServer] = useState('all');
+  const [search, setSearch] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    const load = () => window.mcFinder.getRegions().then(items => {
+      if (active) setRegions(items);
+    }).catch(reason => {
+      if (active) setError(reason instanceof Error ? reason.message : String(reason));
+    });
+    load();
+    const unsubscribe = window.mcFinder.onAppEvent(event => {
+      if (event.type === 'target-found' || event.type === 'discovery-error') load();
+    });
+    return () => { active = false; unsubscribe(); };
+  }, []);
+
+  const servers = useMemo(() => Array.from(new Set(regions.map(region => region.server))).sort(), [regions]);
+  const visible = useMemo(() => regions.filter(region =>
+    (selectedServer === 'all' || region.server === selectedServer) &&
+    (!search || [region.server, region.dimension, region.x, region.y, region.z, ...region.reasons].some(value => String(value).toLocaleLowerCase().includes(search.toLocaleLowerCase())))
+  ), [regions, selectedServer, search]);
+
+  return <section>
+    <div className="page-heading"><div><div className="eyebrow">HEURISTIC BASE PRIORITIZATION</div><h1>Base Finder</h1><p>Rank areas that deserve review using the targets the connected clients have actually observed.</p></div><span className="subtle-tag">NOT PROOF OF A BASE</span></div>
+    <div className="panel">
+      <div className="panel-head"><div><h3>Potentially interesting regions</h3><p>Scores are explainable leads, not confirmed player bases.</p></div><span className="subtle-tag">{visible.length} REGIONS</span></div>
+      <div className="form-grid"><label>Server<select value={selectedServer} onChange={event => setSelectedServer(event.target.value)}><option value="all">All servers</option>{servers.map(server => <option key={server} value={server}>{server}</option>)}</select></label><label>Search<input placeholder="Coordinates, dimension, reason…" value={search} onChange={event => setSearch(event.target.value)} /></label></div>
+      {error && <div className="error-banner">{error}</div>}
+      {visible.length === 0 ? <div className="empty-state"><p>There are no matching regions yet. Run Discovery on an allowed server to collect target data.</p></div> :
+        <div className="target-table-wrap"><table className="target-table"><thead><tr><th>PRIORITY</th><th>SCORE</th><th>SERVER</th><th>DIMENSION</th><th>COORDINATES</th><th>SPAWNERS</th><th>SHULKERS</th><th>CONTAINERS</th><th>WHY IT SCORED</th></tr></thead><tbody>
+          {visible.slice(0, 500).map(region => <tr key={region.id}><td><span className={'target-type ' + region.level}>{region.level.replace('-', ' ')}</span></td><td className="target-coords">{region.score}/100</td><td>{region.server}</td><td>{region.dimension.replace('minecraft:', '')}</td><td className="target-coords">{region.x}, {region.y}, {region.z}</td><td>{region.counts.spawner}</td><td>{region.counts.shulker}</td><td>{region.counts.container}</td><td>{region.reasons.join(' · ')}</td></tr>)}
+        </tbody></table></div>}
+    </div>
+    <div className="notice"><strong>Interpretation:</strong> Spawners and shulker boxes carry more weight than ordinary containers. A high score means inspect the area first; it does not mean a base has been proven.</div>
   </section>;
 }
 
