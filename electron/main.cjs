@@ -14,6 +14,7 @@ const { shutdownSessions } = require('./session-shutdown.cjs');
 const { createSessionLifecycle } = require('./session-lifecycle.cjs');
 const { createRtpManager, validateRtpCommand } = require('./rtp-manager.cjs');
 const { waitForLoadedArea } = require('./world-readiness.cjs');
+const { createEventStore } = require('./event-store.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -45,6 +46,7 @@ function targetFile() {
 
 const accountStore = createAccountStore(accountFile());
 const targetStore = createTargetStore(targetFile(), { maxTargets: MAX_STORED_TARGETS });
+const eventStore = createEventStore(path.join(app.getPath('userData'), 'events.json'));
 const explorationStore = createExplorationStore(path.join(app.getPath('userData'), 'exploration-progress.json'));
 const explorationCoordinator = createExplorationCoordinator();
 const readTargets = () => targetStore.read();
@@ -83,6 +85,11 @@ async function scanAccountTargets(accountId, generation = discoveryGeneration.ge
     const updated = await targetStore.upsert(found);
     if (generation !== discoveryGeneration.get(accountId)) return;
     emitBotEvent(accountId, 'discovery-targets', { targets: found, newCount: newlyFound.length, total: updated.length });
+    if (newlyFound.length) recordEvent({
+      type: 'target-found', level: 'info', accountId,
+      title: `${newlyFound.length} new discovery target(s)`,
+      detail: newlyFound.map(target => `${target.type} at ${target.x}, ${target.y}, ${target.z}`).slice(0, 8).join(' · ')
+    });
     emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: newlyFound.length ? `Found ${newlyFound.length} new target(s)` : `Area checked; ${found.length} known target(s) refreshed` });
   } catch (error) {
     if (generation === discoveryGeneration.get(accountId)) {
@@ -189,12 +196,14 @@ async function startRtpDiscovery(accountId) {
     if (task.cancelled) throw new Error('RTP request cancelled.');
     if (sessions.get(accountId) !== session || session.status !== 'online') throw new Error('Bot disconnected after teleport.');
     await startDiscovery(accountId);
+    recordEvent({ type: 'rtp', level: 'success', accountId, title: 'RTP teleport confirmed', detail: `New location ${Math.floor(result.position.x)}, ${Math.floor(result.position.y)}, ${Math.floor(result.position.z)} (${result.dimension})` });
     emitBotEvent(accountId, 'rtp-status', {
       rtpStatus: 'success',
       detail: `Teleport confirmed at ${Math.floor(result.position.x)}, ${Math.floor(result.position.y)}, ${Math.floor(result.position.z)}. Discovery is running.`
     });
     return { started: true, position: result.position, dimension: result.dimension };
   } catch (error) {
+    if (!String(error.message || error).toLowerCase().includes('cancelled')) recordEvent({ type: 'rtp', level: 'warning', accountId, title: 'RTP request failed', detail: error.message || String(error) });
     emitBotEvent(accountId, 'rtp-status', { rtpStatus: String(error.message || error).toLowerCase().includes('cancelled') ? 'idle' : 'error', detail: error.message || String(error) });
     throw error;
   }
@@ -407,6 +416,12 @@ async function writeAccounts(accounts) {
   return accountStore.write(accounts);
 }
 
+function recordEvent(event) {
+  eventStore.append(event).then(saved => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('app:event', saved);
+  }).catch(() => {});
+}
+
 function emitBotEvent(accountId, type, data = {}) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('bot:event', { accountId, type, ...data, at: new Date().toISOString() });
@@ -414,7 +429,11 @@ function emitBotEvent(accountId, type, data = {}) {
 }
 
 function setAccountStatus(accountId, status, detail = '') {
+  const previous = accountStatuses.get(accountId);
   accountStatuses.set(accountId, status);
+  if (status !== previous && ['online', 'offline', 'error'].includes(status)) {
+    recordEvent({ type: 'bot-status', level: status === 'online' ? 'success' : status === 'error' ? 'error' : 'info', accountId, title: status === 'online' ? 'Bot connected' : status === 'offline' ? 'Bot disconnected' : 'Bot connection error', detail });
+  }
   emitBotEvent(accountId, 'status', { status, detail });
 }
 
@@ -604,6 +623,7 @@ function registerIpc() {
   ipcMain.handle('targets:list', async () => readTargets());
   ipcMain.handle('targets:search', async (_event, filters) => targetStore.search(filters));
   ipcMain.handle('regions:list', async () => analyzeRegions(await readTargets()));
+  ipcMain.handle('events:list', (_event, filters) => eventStore.list(filters));
   ipcMain.handle('exploration:start', (_event, id, options) => startExploration(id, options));
   ipcMain.handle('exploration:state', (_event, id) => getExplorationSnapshot(id));
   ipcMain.handle('exploration:stop', (_event, id) => { stopExploration(id, 'Stopped by user'); return true; });
