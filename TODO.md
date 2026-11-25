@@ -106,7 +106,12 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Account, target, event, and exploration write queues are all flushed before the final application quit.
 - [x] RTP discovery remains bound to the bot session that started it; RTP command changes cancel the active loop before the new command is persisted.
 - [x] Added a regression test proving concurrent upserts report a shared new target only once.
+- [x] Account persistence now treats a nonempty profile array with no valid identifiers as corrupt, recovers from the last valid backup, and preserves that backup during the next write.
+- [x] RTP discovery dwell-timer cleanup tolerates timer-clear failures and zero-valued timer handles; regression coverage verifies cancellation still settles.
+- [x] App-level bot-status subscription refreshes saved account states across page navigation; Bot Manager ignores stale chat-history responses after account selection changes.
+- [x] Discovery recomputes region scores only when a scan reports newly added targets, avoiding repeated full-region analysis on unchanged scan results.
 - [ ] Run the full automated test suite and Windows packaging on the current branch HEAD.
+- [ ] Verify current-head UI and lifecycle changes through the Ubuntu CI typecheck/test/build job; recent runs continue to fail before any job steps are assigned.
 - [ ] Confirm the new split workflow executes its Ubuntu verification job and the dependent Windows packaging job on the current HEAD. Previous Windows-only runs (including `45698213789`) failed with an empty job step list and no artifact before runner assignment; retries also failed before steps started. This is not a source-code test result.
 
 ## Latest branch hardening — awaiting CI verification
