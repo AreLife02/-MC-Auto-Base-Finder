@@ -74,12 +74,50 @@ function createTargetStore(filePath, options = {}) {
   const limit = options.maxTargets || MAX_TARGETS;
   let writeQueue = Promise.resolve();
 
-  async function read() {
+  const backupPath = filePath + '.bak';
+
+  async function readDirect() {
+    let primaryError;
     try {
       const parsed = JSON.parse(await fs.readFile(filePath, 'utf8'));
-      return mergeTargets([], Array.isArray(parsed) ? parsed : [], limit);
+      if (!Array.isArray(parsed)) throw new Error('Discovery data must be a JSON array.');
+      return mergeTargets([], parsed, limit);
     } catch (error) {
-      if (error && error.code === 'ENOENT') return [];
+      primaryError = error;
+    }
+
+    try {
+      const backup = JSON.parse(await fs.readFile(backupPath, 'utf8'));
+      if (!Array.isArray(backup)) throw new Error('Discovery backup must be a JSON array.');
+      return mergeTargets([], backup, limit);
+    } catch (backupError) {
+      if (primaryError && primaryError.code === 'ENOENT' && backupError && backupError.code === 'ENOENT') return [];
+      throw new Error('Unable to read discovery data or its backup: ' + (backupError.message || String(backupError)));
+    }
+  }
+
+  async function preserveValidPrimary() {
+    try {
+      const parsed = JSON.parse(await fs.readFile(filePath, 'utf8'));
+      if (!Array.isArray(parsed)) return;
+      const backupTemporaryPath = backupPath + '.' + process.pid + '.tmp';
+      try {
+        await fs.copyFile(filePath, backupTemporaryPath);
+        await fs.rename(backupTemporaryPath, backupPath);
+      } catch (error) {
+        await fs.rm(backupTemporaryPath, { force: true }).catch(() => {});
+        throw error;
+      }
+    } catch (error) {
+      if (error && (error.code === 'ENOENT' || error instanceof SyntaxError || error.message === 'Discovery data must be a JSON array.')) return;
+      throw error;
+    }
+  }
+
+  async function read() {
+    try {
+      return await readDirect();
+    } catch (error) {
       throw new Error('Unable to read discovery data: ' + (error.message || String(error)));
     }
   }
@@ -88,6 +126,7 @@ function createTargetStore(filePath, options = {}) {
     const snapshot = mergeTargets([], targets, limit);
     const operation = writeQueue.then(async () => {
       await fs.mkdir(path.dirname(filePath), { recursive: true });
+      await preserveValidPrimary();
       const temporaryPath = filePath + '.' + process.pid + '.tmp';
       try {
         await fs.writeFile(temporaryPath, JSON.stringify(snapshot), { encoding: 'utf8', mode: 0o600 });
@@ -103,9 +142,10 @@ function createTargetStore(filePath, options = {}) {
 
   async function upsert(incoming) {
     const operation = writeQueue.then(async () => {
-      const current = await read();
+      const current = await readDirect();
       const merged = mergeTargets(current, incoming, limit);
       await fs.mkdir(path.dirname(filePath), { recursive: true });
+      await preserveValidPrimary();
       const temporaryPath = filePath + '.' + process.pid + '.tmp';
       try {
         await fs.writeFile(temporaryPath, JSON.stringify(merged), { encoding: 'utf8', mode: 0o600 });
