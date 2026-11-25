@@ -120,7 +120,10 @@ async function scanAccountTargets(accountId, generation = discoveryGeneration.ge
       }
       emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'error', detail });
     }
-    if (options.throwOnError) throw error;
+    if (options.throwOnError) {
+      stopDiscovery(accountId, 'Discovery scan failed; repeated RTP discovery stopped');
+      throw error;
+    }
   } finally {
     discoveryBusy.delete(accountId);
   }
