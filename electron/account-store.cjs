@@ -35,11 +35,17 @@ function createAccountStore(filePath) {
     const temporaryPath = filePath + '.' + suffix + '.tmp';
     const backupTemporaryPath = backupPath + '.' + suffix + '.tmp';
     try {
+      let hasValidPrimary = false;
       try {
+        const current = JSON.parse(await fs.readFile(filePath, 'utf8'));
+        hasValidPrimary = Array.isArray(current);
+      } catch (error) {
+        const recoverablePrimary = error && (error.code === 'ENOENT' || error instanceof SyntaxError || error.message === 'Account data must be a JSON array.');
+        if (!recoverablePrimary) throw error;
+      }
+      if (hasValidPrimary) {
         await fs.copyFile(filePath, backupTemporaryPath);
         await fs.rename(backupTemporaryPath, backupPath);
-      } catch (error) {
-        if (!error || error.code !== 'ENOENT') throw error;
       }
       await fs.writeFile(temporaryPath, JSON.stringify(accounts, null, 2), { encoding: 'utf8', mode: 0o600 });
       await fs.rename(temporaryPath, filePath);
