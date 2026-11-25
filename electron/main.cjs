@@ -689,7 +689,8 @@ async function startBotInternal(accountId, isCancelled) {
       profilesFolder: authDirectory,
       version: account.version,
       onMsaCode: data => {
-        if (sessions.get(accountId)?.bot !== bot) return;
+        const activeSession = sessions.get(accountId);
+        if (activeSession?.bot !== bot || !canHandleSessionEvent(sessions, accountId, activeSession)) return;
         emitBotEvent(accountId, 'auth-code', {
           userCode: data.user_code,
           verificationUri: data.verification_uri,
@@ -702,16 +703,17 @@ async function startBotInternal(accountId, isCancelled) {
     throw error;
   }
 
-  const session = { bot, status: 'connecting', stopRequested: false, kicked: false, dead: false, resumeDiscoveryAfterRespawn: false };
+  const session = { bot, status: 'connecting', stopRequested: false, kicked: false, connectionFailed: false, dead: false, resumeDiscoveryAfterRespawn: false };
   sessions.set(accountId, session);
   const isCurrentSession = () => sessions.get(accountId) === session;
+  const canHandleEvent = () => canHandleSessionEvent(sessions, accountId, session);
   bot.on('login', () => {
-    if (!isCurrentSession()) return;
+    if (!canHandleEvent()) return;
     session.status = 'connecting';
     setAccountStatus(accountId, 'connecting', 'Minecraft login accepted; waiting for world spawn');
   });
   bot.on('spawn', () => {
-    if (!isCurrentSession()) return;
+    if (!canHandleEvent()) return;
     clearReconnect(accountId, true);
     session.status = 'online';
     setAccountStatus(accountId, 'online', 'Connected and spawned');
@@ -722,7 +724,7 @@ async function startBotInternal(accountId, isCancelled) {
     });
   });
   bot.on('death', () => {
-    if (sessions.get(accountId) !== session || session.dead) return;
+    if (!canHandleEvent() || session.dead) return;
     session.dead = true;
     const resumeDiscovery = discoveryTimers.has(accountId);
     cancelRtpDiscovery(accountId);
@@ -733,7 +735,7 @@ async function startBotInternal(accountId, isCancelled) {
     setAccountStatus(accountId, 'recovering', 'Bot died. Waiting for the server to respawn this client.');
   });
   bot.on('respawn', () => {
-    if (sessions.get(accountId) !== session || !session.dead) return;
+    if (!canHandleEvent() || !session.dead) return;
     session.dead = false;
     session.status = 'online';
     setAccountStatus(accountId, 'online', 'Bot respawned successfully.');
@@ -748,12 +750,14 @@ async function startBotInternal(accountId, isCancelled) {
     }
   });
   bot.on('message', message => {
-    if (!isCurrentSession()) return;
+    if (!canHandleEvent()) return;
     pushChat(accountId, 'incoming', message.toString());
   });
   bot.on('kicked', reason => {
     if (!isCurrentSession()) return;
     session.kicked = true;
+    session.connectionFailed = true;
+    session.connectionFailed = true;
     session.status = 'error';
     cancelRtpDiscovery(accountId);
     stopDiscovery(accountId, 'Server kicked this bot; discovery stopped');
