@@ -18,7 +18,7 @@ cells, separately for each server and dimension. It assigns a heuristic score
 using the counts of spawners, shulker boxes, and containers, plus a small bonus
 when multiple target categories occur together.
 
-The score is an attention signal, not proof that a player base exists. A high
+The score is an attention signal, not proof that a player base exists. The analyzer returns a reason list showing the points contributed by spawners, shulker boxes, containers, and category-diversity bonuses; it also explains when a raw score is capped at 100. A high
 score can be caused by naturally generated structures or unrelated storage.
 The current analyzer does not inspect surrounding block layouts, player activity,
 or unloaded chunks. It does not infer or access hidden server data.
