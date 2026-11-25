@@ -233,7 +233,7 @@ async function startExploration(accountId, options = {}) {
     if (task.cellKey && !explorationCoordinator.reserve(serverKey, dimensionKey, task.cellKey, accountId)) {
       stopControls(bot);
       task.route = null;
-      if (!planNext()) stopExploration(accountId, 'Another bot reserved this area; no other safe route is available');
+      if (!planNext()) return;
       return;
     }
     if (Math.hypot(current.x - origin.x, current.z - origin.z) >= task.maxDistance - 0.75) {
