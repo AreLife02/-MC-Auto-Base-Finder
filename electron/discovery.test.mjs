@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { classifyBlock, targetKey, scanLoadedTargets } = require('./discovery.cjs');
+const { classifyBlock, normalizeServer, targetKey, scanLoadedTargets } = require('./discovery.cjs');
 
 describe('discovery block classification', () => {
   it('recognizes spawners and common containers', () => {
@@ -21,9 +21,11 @@ describe('discovery block classification', () => {
     expect(classifyBlock(null)).toBeNull();
   });
 
-  it('deduplicates by server, dimension, and exact coordinates', () => {
-    const target = { server: 'play.example:25565', dimension: 'overworld', x: 1, y: 2, z: 3 };
-    expect(targetKey(target)).toBe(targetKey({ ...target }));
+  it('normalizes DNS hostnames and deduplicates server case variants', () => {
+    expect(normalizeServer('Play.Example.COM:25565')).toBe('play.example.com:25565');
+    expect(normalizeServer('play.example.com.:25565')).toBe('play.example.com:25565');
+    const target = { server: 'Play.Example:25565', dimension: 'overworld', x: 1, y: 2, z: 3 };
+    expect(targetKey(target)).toBe(targetKey({ ...target, server: 'play.example:25565' }));
     expect(targetKey(target)).not.toBe(targetKey({ ...target, x: 2 }));
   });
 });
