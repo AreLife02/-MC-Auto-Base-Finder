@@ -123,13 +123,13 @@ async function startExploration(accountId, options = {}) {
   }
   const bot = session.bot;
   const discoveryWasRunning = discoveryTimers.has(accountId);
-  if (!discoveryWasRunning) await startDiscovery(accountId);
   const accounts = await readAccounts();
   const account = accounts.find(item => item.id === accountId);
   if (!account) throw new Error('Saved server profile was not found.');
   const serverKey = account.host + ':' + account.port;
   const dimensionKey = bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown';
   const persistedVisited = await explorationStore.getVisited(serverKey, dimensionKey);
+  if (!discoveryWasRunning) await startDiscovery(accountId);
   const origin = { x: Math.floor(bot.entity.position.x), y: Math.floor(bot.entity.position.y), z: Math.floor(bot.entity.position.z) };
   const task = {
     bot, origin, route: null, routeIndex: 1, goal: null, cellKey: null, ownsDiscovery: !discoveryWasRunning,
