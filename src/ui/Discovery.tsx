@@ -12,9 +12,11 @@ export default function Discovery({ accounts }: Props) {
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const [regions, setRegions] = useState<DiscoveryRegion[]>([]);
 
   useEffect(() => {
     window.mcFinder.getTargets().then(setTargets).catch(error => setDetail(String(error)));
+    window.mcFinder.getRegions().then(setRegions).catch(error => setDetail(String(error)));
   }, []);
 
   useEffect(() => {
@@ -40,6 +42,7 @@ export default function Discovery({ accounts }: Props) {
           .slice(0, 10000);
       });
     }
+    if (event.type === 'discovery-targets') window.mcFinder.getRegions().then(setRegions).catch(() => {});
     if (event.type === 'discovery-status' && event.discoveryStatus) {
       setStatus(event.discoveryStatus);
       setDetail(event.detail || '');
@@ -93,6 +96,13 @@ export default function Discovery({ accounts }: Props) {
       {visibleTargets.length === 0 ? <div className="empty-state"><div className="empty-icon">⌖</div><h3>No targets recorded</h3><p>Connect an allowed bot, then start discovery. Only currently client-loaded blocks are inspected.</p></div> :
         <div className="target-table-wrap"><table className="target-table"><thead><tr><th>TYPE</th><th>BLOCK</th><th>COORDINATES</th><th>DIMENSION</th><th>LAST SEEN</th></tr></thead><tbody>
           {visibleTargets.map(target => <tr key={[target.server, target.dimension, target.x, target.y, target.z].join(':')}><td><span className={'target-type ' + target.type}>{target.type}</span></td><td>{target.block.replaceAll('_', ' ')}</td><td className="target-coords">{target.x}, {target.y}, {target.z}</td><td>{target.dimension.replace('minecraft:', '')}</td><td>{new Date(target.lastSeen).toLocaleString()}</td></tr>)}
+        </tbody></table></div>}
+    </div>
+    <div className="panel discovery-results">
+      <div className="panel-head"><div><h3>Potentially interesting regions</h3><p>Heuristic score from nearby discovered targets; not proof of a player base</p></div><span className="subtle-tag">{regions.length} regions</span></div>
+      {regions.length === 0 ? <div className="empty-state"><p>Region analysis will appear after targets are discovered.</p></div> :
+        <div className="target-table-wrap"><table className="target-table"><thead><tr><th>INTEREST</th><th>SCORE</th><th>COORDINATES</th><th>SPAWNERS</th><th>SHULKERS</th><th>CONTAINERS</th></tr></thead><tbody>
+          {regions.slice(0, 100).map(region => <tr key={region.id}><td><span className={'target-type ' + region.level}>{region.level.replace('-', ' ')}</span></td><td className="target-coords">{region.score}/100</td><td className="target-coords">{region.x}, {region.y}, {region.z}</td><td>{region.counts.spawner}</td><td>{region.counts.shulker}</td><td>{region.counts.container}</td></tr>)}
         </tbody></table></div>}
     </div>
     <div className="notice"><strong>Important:</strong> This first scanner does not locate complete bases. It records known spawners, chests, barrels, and shulker boxes within 48 blocks of the bot, using only the client's loaded world data. Use it only where server rules permit discovery.</div>
