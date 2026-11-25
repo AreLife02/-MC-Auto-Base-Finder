@@ -2,14 +2,31 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
+function normalizeAccounts(accounts) {
+  if (!Array.isArray(accounts)) throw new Error('Account data must be a JSON array.');
+  const valid = [];
+  for (const account of accounts) {
+    try {
+      if (!account || typeof account !== 'object' || Array.isArray(account) ||
+        typeof account.id !== 'string' || !account.id.trim() || account.id.length > 64) continue;
+      valid.push({ ...account });
+    } catch {
+      // Ignore malformed records while retaining other recoverable profiles.
+    }
+  }
+  if (accounts.length > 0 && valid.length === 0) {
+    throw new Error('Account data contains no valid account profiles.');
+  }
+  return valid;
+}
+
 function createAccountStore(filePath) {
   const backupPath = filePath + '.bak';
   let queue = Promise.resolve();
 
   async function readFile(file) {
     const parsed = JSON.parse(await fs.readFile(file, 'utf8'));
-    if (!Array.isArray(parsed)) throw new Error('Account data must be a JSON array.');
-    return parsed;
+    return normalizeAccounts(parsed);
   }
 
   async function readDirect() {
@@ -30,7 +47,7 @@ function createAccountStore(filePath) {
   }
 
   async function writeDirect(accounts) {
-    if (!Array.isArray(accounts)) throw new Error('Account data must be an array.');
+    const snapshot = normalizeAccounts(accounts);
     await fs.mkdir(path.dirname(filePath), { recursive: true });
     const suffix = process.pid + '.' + randomUUID();
     const temporaryPath = filePath + '.' + suffix + '.tmp';
@@ -39,16 +56,22 @@ function createAccountStore(filePath) {
       let hasValidPrimary = false;
       try {
         const current = JSON.parse(await fs.readFile(filePath, 'utf8'));
-        hasValidPrimary = Array.isArray(current);
+        normalizeAccounts(current);
+        hasValidPrimary = true;
       } catch (error) {
-        const recoverablePrimary = error && (error.code === 'ENOENT' || error instanceof SyntaxError || error.message === 'Account data must be a JSON array.');
+        const recoverablePrimary = error && (
+          error.code === 'ENOENT' ||
+          error instanceof SyntaxError ||
+          error.message === 'Account data must be a JSON array.' ||
+          error.message === 'Account data contains no valid account profiles.'
+        );
         if (!recoverablePrimary) throw error;
       }
       if (hasValidPrimary) {
         await fs.copyFile(filePath, backupTemporaryPath);
         await fs.rename(backupTemporaryPath, backupPath);
       }
-      await fs.writeFile(temporaryPath, JSON.stringify(accounts, null, 2), { encoding: 'utf8', mode: 0o600 });
+      await fs.writeFile(temporaryPath, JSON.stringify(snapshot, null, 2), { encoding: 'utf8', mode: 0o600 });
       await fs.rename(temporaryPath, filePath);
     } catch (error) {
       await Promise.all([
@@ -70,7 +93,9 @@ function createAccountStore(filePath) {
   }
 
   function write(accounts) {
-    const snapshot = Array.isArray(accounts) ? accounts.map(account => ({ ...account })) : accounts;
+    let snapshot;
+    try { snapshot = normalizeAccounts(accounts); }
+    catch (error) { return Promise.reject(error); }
     return enqueue(() => writeDirect(snapshot));
   }
 
@@ -78,8 +103,7 @@ function createAccountStore(filePath) {
     if (typeof mutator !== 'function') return Promise.reject(new Error('Account update requires a function.'));
     return enqueue(async () => {
       const current = await readDirect();
-      const next = await mutator(current.map(account => ({ ...account })));
-      if (!Array.isArray(next)) throw new Error('Account update must return an array.');
+      const next = normalizeAccounts(await mutator(current.map(account => ({ ...account }))));
       await writeDirect(next);
       return next;
     });
@@ -92,4 +116,4 @@ function createAccountStore(filePath) {
   return { read, write, update, flush };
 }
 
-module.exports = { createAccountStore };
+module.exports = { normalizeAccounts, createAccountStore };
