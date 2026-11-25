@@ -18,7 +18,9 @@ function createRtpDiscoveryLoop(options = {}) {
       const finish = continueLoop => {
         if (settled) return;
         settled = true;
-        if (timer) cancelTimer(timer);
+        if (timer !== undefined && timer !== null) {
+          try { cancelTimer(timer); } catch {}
+        }
         task.cancelWait = null;
         resolve(Boolean(continueLoop) && !task.cancelled);
       };
