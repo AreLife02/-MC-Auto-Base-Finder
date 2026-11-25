@@ -29,6 +29,51 @@ describe('repeated RTP discovery loop', () => {
     }
   });
 
+  it('reuses the active run instead of starting a second concurrent loop', async () => {
+    vi.useFakeTimers();
+    try {
+      let hops = 0;
+      const loop = createRtpDiscoveryLoop({
+        intervalMs: 5000,
+        performHop: async () => ({ hop: ++hops })
+      });
+      const first = loop.start();
+      const duplicate = loop.start();
+      expect(duplicate.started).toBe(false);
+      expect(duplicate.firstHop).toBe(first.firstHop);
+      expect(duplicate.done).toBe(first.done);
+      await expect(first.firstHop).resolves.toEqual({ hop: 1 });
+      expect(hops).toBe(1);
+      expect(loop.cancel()).toBe(true);
+      await expect(first.done).resolves.toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not schedule another hop when cancellation arrives during an active hop', async () => {
+    vi.useFakeTimers();
+    try {
+      let finishHop;
+      let hops = 0;
+      const loop = createRtpDiscoveryLoop({
+        performHop: () => new Promise(resolve => {
+          hops += 1;
+          finishHop = resolve;
+        })
+      });
+      const run = loop.start();
+      expect(hops).toBe(1);
+      expect(loop.cancel()).toBe(true);
+      finishHop({ hop: 1 });
+      await expect(run.firstHop).rejects.toThrow('cancelled before the first teleport');
+      await expect(run.done).resolves.toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('cancels the dwell timer without starting another teleport', async () => {
     vi.useFakeTimers();
     try {
