@@ -15,7 +15,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Local account profile management
 - [x] Local persistence for account profiles
 - [x] Serialized account-profile updates with atomic writes and valid-backup recovery
-- [~] CI dependency installation, typecheck, automated tests, renderer build, and Windows NSIS packaging (last successful run: `45688245097` on `5be6db...`; latest head `2d8019a...` run `45690911110` failed before runner allocation, with no steps executed; rerun and verify the latest head)
+- [~] CI dependency installation, typecheck, automated tests, renderer build, and Windows NSIS packaging (last successful run: `45688245097` on `5be6db...`; recent newer-head attempts failed before runner allocation, with no steps executed; rerun and verify the current PR head)
 - [ ] Install and verify the Windows installer on a clean Windows 11 environment
 
 ## Phase 2 — Account and bot management
