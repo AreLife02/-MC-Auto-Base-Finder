@@ -4,5 +4,14 @@ contextBridge.exposeInMainWorld('mcFinder', {
   listAccounts: () => ipcRenderer.invoke('accounts:list'),
   addAccount: input => ipcRenderer.invoke('accounts:add', input),
   removeAccount: id => ipcRenderer.invoke('accounts:remove', id),
+  startBot: id => ipcRenderer.invoke('bot:start', id),
+  stopBot: id => ipcRenderer.invoke('bot:stop', id),
+  sendChat: (id, message) => ipcRenderer.invoke('bot:send', id, message),
+  getChatHistory: id => ipcRenderer.invoke('bot:history', id),
+  onBotEvent: callback => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('bot:event', listener);
+    return () => ipcRenderer.removeListener('bot:event', listener);
+  },
   getAppInfo: () => ipcRenderer.invoke('app:info')
 });
