@@ -436,7 +436,12 @@ async function sendDiscordNotification(event) {
     if (!account || !account.discordWebhookEncrypted) return;
     const webhook = safeStorage.decryptString(Buffer.from(account.discordWebhookEncrypted, 'base64'));
     await sendDiscordWebhook(webhook, event);
-  } catch {}
+  } catch (error) {
+    try {
+      const failure = await eventStore.append({ type: 'app-error', level: 'warning', accountId: event.accountId, title: 'Discord notification delivery failed', detail: error.message || String(error) });
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('app:event', failure);
+    } catch {}
+  }
 }
 
 function recordEvent(event) {
