@@ -41,6 +41,7 @@ declare global {
     y: number;
     z: number;
     score: number;
+    reasons: string[];
     level: 'low' | 'medium' | 'high' | 'very-high';
     confidence: 'weak' | 'possible' | 'elevated';
     counts: { spawner: number; shulker: number; container: number };
