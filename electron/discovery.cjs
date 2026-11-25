@@ -11,8 +11,16 @@ function classifyBlock(name) {
   return null;
 }
 
+function normalizeServer(server) {
+  const value = String(server || '').trim();
+  const separator = value.lastIndexOf(':');
+  if (separator <= 0) return value.toLowerCase().replace(/\\.$/, '');
+  const host = value.slice(0, separator).toLowerCase().replace(/\\.$/, '');
+  return host + value.slice(separator);
+}
+
 function targetKey(target) {
-  return [target.server, target.dimension, target.x, target.y, target.z].join(':');
+  return [normalizeServer(target.server), target.dimension, target.x, target.y, target.z].join(':');
 }
 
 function scanLoadedTargets(bot, account, options = {}) {
@@ -43,7 +51,7 @@ function scanLoadedTargets(bot, account, options = {}) {
   }
 
   const dimension = bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown';
-  const server = account.host + ':' + account.port;
+  const server = normalizeServer(account.host + ':' + account.port);
   const now = new Date().toISOString();
   const found = [];
   for (const position of positionsByKey.values()) {
@@ -66,4 +74,4 @@ function scanLoadedTargets(bot, account, options = {}) {
   return found;
 }
 
-module.exports = { TARGET_TYPES, classifyBlock, targetKey, scanLoadedTargets };
+module.exports = { TARGET_TYPES, classifyBlock, normalizeServer, targetKey, scanLoadedTargets };
