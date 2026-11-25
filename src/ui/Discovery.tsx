@@ -139,7 +139,7 @@ export default function Discovery({ accounts }: Props) {
 
   async function startRtpDiscovery() {
     if (!selectedId || !selected || selected.status !== 'online' || !selected.rtpCommand) return;
-    if (!window.confirm('Send the configured RTP command once, wait for a confirmed teleport and loaded area, then start discovery? Use only where this server permits bots, commands, and discovery.')) return;
+    if (!window.confirm('Start continuous RTP discovery: send the configured command, confirm each teleport, wait for the loaded area, scan it, then repeat every 30 seconds? Use only where this server permits bots, commands, and discovery.')) return;
     setBusy(true);
     setRtpStatus('waiting');
     setRtpDetail('Waiting for the server to confirm the teleport.');
