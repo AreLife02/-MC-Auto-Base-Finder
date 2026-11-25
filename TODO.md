@@ -5,6 +5,8 @@ Status labels: `[x]` implemented in source, `[~]` implemented but still needs in
 A source checkbox is not a claim that a feature has passed live Minecraft or end-user acceptance testing.
 
 ## Phase 1 — Desktop foundation
+- [x] Persistent local notification and history feed for bot status, new targets, and RTP outcomes
+- [x] Event text redaction and bounded event-history storage
 - [x] Electron main process with context isolation, sandbox, and scoped preload bridge
 - [x] React + TypeScript desktop UI and navigation
 - [x] Dashboard and local account profile management
