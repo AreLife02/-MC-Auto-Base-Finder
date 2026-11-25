@@ -103,6 +103,7 @@ async function startBot(accountId) {
     setAccountStatus(accountId, 'error', error.message || String(error));
   });
   bot.on('end', () => {
+    if (sessions.get(accountId) !== session) return;
     const finalStatus = session.status === 'error' ? 'error' : 'offline';
     sessions.delete(accountId);
     setAccountStatus(accountId, finalStatus, finalStatus === 'error' ? 'Connection ended after an error' : 'Disconnected');
