@@ -1,10 +1,11 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { randomUUID } = require('node:crypto');
 
 const MAX_CELLS = 100000;
 
 function validCellKey(value) {
-  return typeof value === 'string' && /^-?\d+,-?\d+$/.test(value);
+  return typeof value === 'string' && /^-?\\d+,-?\\d+$/.test(value);
 }
 
 function normalizeRecord(record) {
@@ -28,55 +29,89 @@ function mergeRecords(existing, incoming) {
 }
 
 function createExplorationStore(filePath) {
+  const backupPath = filePath + '.bak';
   let queue = Promise.resolve();
-  async function read() {
+
+  async function readSnapshot(file) {
+    const parsed = JSON.parse(await fs.readFile(file, 'utf8'));
+    if (!Array.isArray(parsed)) throw new Error('Exploration progress must be a JSON array.');
+    return mergeRecords([], parsed);
+  }
+
+  async function readDirect() {
     try {
-      const parsed = JSON.parse(await fs.readFile(filePath, 'utf8'));
-      return mergeRecords([], parsed);
-    } catch (error) {
-      if (error && error.code === 'ENOENT') return [];
-      throw new Error('Unable to read exploration progress: ' + (error.message || String(error)));
+      return await readSnapshot(filePath);
+    } catch (primaryError) {
+      try {
+        return await readSnapshot(backupPath);
+      } catch (backupError) {
+        if (primaryError && primaryError.code === 'ENOENT' && backupError && backupError.code === 'ENOENT') return [];
+        if (backupError && backupError.code === 'ENOENT') {
+          throw new Error('Exploration progress is corrupted and no backup is available: ' + (primaryError.message || String(primaryError)));
+        }
+        throw new Error('Exploration progress and its backup are unreadable: ' + (backupError.message || String(backupError)));
+      }
     }
   }
-  async function write(records) {
-    const snapshot = mergeRecords([], records);
-    const operation = queue.then(async () => {
-      await fs.mkdir(path.dirname(filePath), { recursive: true });
-      const temporary = filePath + '.' + process.pid + '.tmp';
+
+  async function writeDirect(records) {
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    const suffix = process.pid + '.' + randomUUID();
+    const temporaryPath = filePath + '.' + suffix + '.tmp';
+    const backupTemporaryPath = backupPath + '.' + suffix + '.tmp';
+    try {
       try {
-        await fs.writeFile(temporary, JSON.stringify(snapshot), { encoding: 'utf8', mode: 0o600 });
-        await fs.rename(temporary, filePath);
+        const current = JSON.parse(await fs.readFile(filePath, 'utf8'));
+        if (Array.isArray(current)) {
+          await fs.copyFile(filePath, backupTemporaryPath);
+          await fs.rename(backupTemporaryPath, backupPath);
+        }
       } catch (error) {
-        await fs.rm(temporary, { force: true }).catch(() => {});
-        throw error;
+        if (!error || (error.code !== 'ENOENT' && !(error instanceof SyntaxError) && error.message !== 'Exploration progress must be a JSON array.')) throw error;
       }
-    });
-    queue = operation.catch(() => {});
-    return operation;
+      await fs.writeFile(temporaryPath, JSON.stringify(records.slice(-MAX_CELLS)), { encoding: 'utf8', mode: 0o600 });
+      await fs.rename(temporaryPath, filePath);
+    } catch (error) {
+      await Promise.all([
+        fs.rm(temporaryPath, { force: true }).catch(() => {}),
+        fs.rm(backupTemporaryPath, { force: true }).catch(() => {})
+      ]);
+      throw new Error('Unable to save exploration progress: ' + (error.message || String(error)));
+    }
   }
-  async function markVisited(server, dimension, cellKey) {
-    if (!server || !dimension || !validCellKey(cellKey)) throw new Error('Invalid exploration cell identity.');
-    const operation = queue.then(async () => {
-      const records = await read();
+
+  function enqueue(operation) {
+    const result = queue.then(operation);
+    queue = result.catch(() => {});
+    return result;
+  }
+
+  function read() {
+    return enqueue(readDirect);
+  }
+
+  function write(records) {
+    const snapshot = mergeRecords([], records);
+    return enqueue(() => writeDirect(snapshot));
+  }
+
+  function markVisited(server, dimension, cellKey) {
+    if (!server || !dimension || !validCellKey(cellKey)) return Promise.reject(new Error('Invalid exploration cell identity.'));
+    return enqueue(async () => {
+      const records = await readDirect();
       const merged = mergeRecords(records, [{ server, dimension, cellKey, lastVisited: new Date().toISOString() }]);
-      await fs.mkdir(path.dirname(filePath), { recursive: true });
-      const temporary = filePath + '.' + process.pid + '.tmp';
-      try {
-        await fs.writeFile(temporary, JSON.stringify(merged), { encoding: 'utf8', mode: 0o600 });
-        await fs.rename(temporary, filePath);
-      } catch (error) {
-        await fs.rm(temporary, { force: true }).catch(() => {});
-        throw error;
-      }
+      await writeDirect(merged);
       return merged;
     });
-    queue = operation.catch(() => {});
-    return operation;
   }
-  async function getVisited(server, dimension) {
-    const records = await read();
-    return new Set(records.filter(record => record.server === server && record.dimension === dimension).map(record => record.cellKey));
+
+  function getVisited(server, dimension) {
+    return enqueue(async () => {
+      const records = await readDirect();
+      return new Set(records.filter(record => record.server === server && record.dimension === dimension).map(record => record.cellKey));
+    });
   }
+
   return { read, write, markVisited, getVisited };
 }
 
