@@ -157,9 +157,11 @@ function createTargetStore(filePath, options = {}) {
     return operation;
   }
 
-  async function upsertWithChanges(incoming) {
+  async function upsertWithChanges(incoming, options = {}) {
+    const isCurrent = typeof options.isCurrent === 'function' ? options.isCurrent : () => true;
     const operation = writeQueue.then(async () => {
       const current = await readDirect();
+      if (!isCurrent()) return { targets: current, newlyAdded: [], cancelled: true };
       const normalizedIncoming = mergeTargets([], incoming, limit);
       const existingKeys = new Set(current.map(targetKey));
       const newlyAdded = normalizedIncoming.filter(target => !existingKeys.has(targetKey(target)));
@@ -167,9 +169,14 @@ function createTargetStore(filePath, options = {}) {
       await fs.mkdir(path.dirname(filePath), { recursive: true });
       const suffix = process.pid + '.' + randomUUID();
       await preserveValidPrimary(suffix);
+      if (!isCurrent()) return { targets: current, newlyAdded: [], cancelled: true };
       const temporaryPath = filePath + '.' + suffix + '.tmp';
       try {
         await fs.writeFile(temporaryPath, JSON.stringify(merged), { encoding: 'utf8', mode: 0o600 });
+        if (!isCurrent()) {
+          await fs.rm(temporaryPath, { force: true });
+          return { targets: current, newlyAdded: [], cancelled: true };
+        }
         await fs.rename(temporaryPath, filePath);
       } catch (error) {
         await fs.rm(temporaryPath, { force: true }).catch(() => {});
