@@ -107,4 +107,15 @@ describe('local application event history', () => {
     expect(JSON.parse(await readFile(file + '.bak', 'utf8'))[0].title).toBe('Recovered event');
   });
 
+  it('flush waits for queued event appends', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mc-finder-event-flush-'));
+    directories.push(directory);
+    const file = join(directory, 'events.json');
+    const store = createEventStore(file);
+    const append = store.append({ type: 'bot-status', title: 'Queued event' });
+    await store.flush();
+    await append;
+    expect(JSON.parse(await readFile(file, 'utf8')).map(event => event.title)).toEqual(['Queued event']);
+  });
+
 });
