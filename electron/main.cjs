@@ -214,7 +214,7 @@ async function startRtpDiscovery(accountId) {
   if (!session || session.status !== 'online' || !session.bot.entity) throw new Error('Connect this bot and wait until it is online before requesting RTP.');
   const accounts = await readAccounts();
   sessionLifecycle.assertCanStart();
-  if (isCancelled()) throw new Error('Bot startup was cancelled.');
+
   const account = accounts.find(item => item.id === accountId);
   if (!account) throw new Error('Saved server profile was not found.');
   const command = validateRtpCommand(account.rtpCommand);
