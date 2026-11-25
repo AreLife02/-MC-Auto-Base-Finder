@@ -16,22 +16,26 @@ function cleanText(value, maxLength = 500) {
 }
 
 function normalizeEvent(event) {
-  if (!event || typeof event !== 'object' || !EVENT_TYPES.has(event.type)) return null;
-  const level = LEVELS.has(event.level) ? event.level : 'info';
-  const timestamp = typeof event.at === 'string' && Number.isFinite(Date.parse(event.at))
-    ? new Date(event.at).toISOString()
-    : new Date().toISOString();
-  const title = cleanText(event.title, 100);
-  if (!title) return null;
-  return {
-    id: typeof event.id === 'string' && event.id.length <= 64 ? event.id : randomUUID(),
-    type: event.type,
-    level,
-    title,
-    detail: cleanText(event.detail, 500),
-    accountId: cleanText(event.accountId, 64),
-    at: timestamp
-  };
+  try {
+    if (!event || typeof event !== 'object' || Array.isArray(event) || !EVENT_TYPES.has(event.type)) return null;
+    const level = LEVELS.has(event.level) ? event.level : 'info';
+    const timestamp = typeof event.at === 'string' && Number.isFinite(Date.parse(event.at))
+      ? new Date(event.at).toISOString()
+      : new Date().toISOString();
+    const title = cleanText(event.title, 100);
+    if (!title) return null;
+    return {
+      id: typeof event.id === 'string' && event.id.length <= 64 ? event.id : randomUUID(),
+      type: event.type,
+      level,
+      title,
+      detail: cleanText(event.detail, 500),
+      accountId: cleanText(event.accountId, 64),
+      at: timestamp
+    };
+  } catch {
+    return null;
+  }
 }
 
 function createEventStore(filePath, options = {}) {
