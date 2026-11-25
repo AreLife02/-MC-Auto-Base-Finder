@@ -28,6 +28,14 @@ describe('discovery block classification', () => {
     expect(targetKey(target)).toBe(targetKey({ ...target, server: 'play.example:25565' }));
     expect(targetKey(target)).not.toBe(targetKey({ ...target, x: 2 }));
   });
+  it('preserves explicit ports and IP literals while normalizing host casing', () => {
+    expect(normalizeServer('192.168.1.10:25565')).toBe('192.168.1.10:25565');
+    expect(normalizeServer('192.168.1.10:19132')).toBe('192.168.1.10:19132');
+    expect(normalizeServer('[2001:DB8::1]:25565')).toBe('[2001:db8::1]:25565');
+    expect(normalizeServer('EXAMPLE.NET')).toBe('example.net');
+    expect(normalizeServer('')).toBe('');
+  });
+
 });
 
 describe('scanLoadedTargets', () => {
