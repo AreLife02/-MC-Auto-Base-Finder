@@ -536,6 +536,7 @@ async function startBotInternal(accountId, isCancelled) {
   clearReconnect(accountId);
   const accounts = await readAccounts();
   sessionLifecycle.assertCanStart();
+  if (isCancelled()) throw new Error('Bot startup was cancelled.');
   const account = accounts.find(item => item.id === accountId);
   if (!account) throw new Error('Saved account profile was not found.');
   if (sessions.has(accountId)) return { started: true, alreadyRunning: true };
