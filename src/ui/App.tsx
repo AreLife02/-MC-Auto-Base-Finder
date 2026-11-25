@@ -360,7 +360,13 @@ function Dashboard({ accounts, onlineCount, onAdd }: { accounts: AccountProfile[
       setRegionCount(regions.length);
       setRecentEvents(events);
     }).catch(() => undefined);
-    const unsubscribe = window.mcFinder.onAppEvent(event => setRecentEvents(current => [event, ...current.filter(item => item.id !== event.id)].slice(0, 5)));
+    const unsubscribe = window.mcFinder.onAppEvent(event => {
+      setRecentEvents(current => [event, ...current.filter(item => item.id !== event.id)].slice(0, 5));
+      if (event.type === 'target-found') {
+        window.mcFinder.getTargets().then(items => setTargetCount(items.length)).catch(() => undefined);
+        window.mcFinder.getRegions().then(items => setRegionCount(items.length)).catch(() => undefined);
+      }
+    });
     return () => { active = false; unsubscribe(); };
   }, []);
   return <section>
