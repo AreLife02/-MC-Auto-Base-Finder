@@ -87,6 +87,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Exploration startup is single-flight per account and supports cancellation during asynchronous preparation; owned discovery work is stopped if startup is cancelled or fails.
 - [x] Added tests for duplicate exploration starts, cancellation, account isolation, retry cleanup, and bulk cancellation.
 - [x] Discovery scans re-check session identity and generation after asynchronous reads so stale results do not emit events or stop a newer scan.
+- [x] Newly discovered targets are identified inside the serialized target-store upsert so simultaneous bot scans cannot emit duplicate first-discovery alerts.
 - [x] Old bot sessions cannot update the current account state or cancel new session work through delayed lifecycle events.
 - [x] IPC handlers validate the active BrowserWindow main frame and the expected packaged renderer URL or exact local development origin.
 - [x] Profile-scoped IPC actions reject non-v4 or malformed account identifiers before reaching bot, RTP, discovery, or profile operations.
@@ -94,6 +95,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Repeated `before-quit` events are prevented from bypassing graceful shutdown; pending exploration starts are cancelled before shutdown.
 - [x] Account, target, event, and exploration write queues are all flushed before the final application quit.
 - [x] RTP discovery remains bound to the bot session that started it; RTP command changes cancel the active loop before the new command is persisted.
+- [x] Added a regression test proving concurrent upserts report a shared new target only once.
 - [ ] Run the full automated test suite and Windows packaging on the current branch HEAD.
 - [ ] Confirm a workflow run actually executes steps for the current HEAD; the latest inspectable PR run (`45695527173`, head `3afac2e`) failed with an empty job step list even after a retry. The current PR HEAD has no associated PR-triggered run returned by the available GitHub status endpoint.
 
