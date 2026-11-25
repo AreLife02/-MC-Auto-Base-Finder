@@ -84,4 +84,13 @@ describe('exploration startup coordination', () => {
     expect(manager.isStarting('two')).toBe(false);
   });
 
+  it('cleans up after a failed startup and allows a retry', async () => {
+    const manager = createExplorationStartManager();
+    await expect(manager.start('account-1', async () => {
+      throw new Error('startup failed');
+    })).rejects.toThrow('startup failed');
+    expect(manager.isStarting('account-1')).toBe(false);
+    await expect(manager.start('account-1', async () => ({ started: true }))).resolves.toEqual({ started: true });
+  });
+
 });
