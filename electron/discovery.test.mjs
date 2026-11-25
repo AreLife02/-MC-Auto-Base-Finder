@@ -62,6 +62,31 @@ describe('scanLoadedTargets', () => {
     expect(bot.findBlocks.mock.calls.every(([options]) => options.maxDistance === 48)).toBe(true);
   });
 
+  it('rejects out-of-radius and non-finite results even if the adapter returns them', () => {
+    const origin = { x: 0, y: 64, z: 0 };
+    const positions = [
+      { x: 1, y: 64, z: 1 },
+      { x: 100, y: 64, z: 0 },
+      { x: Number.NaN, y: 64, z: 0 }
+    ];
+    const bot = {
+      entity: { position: origin },
+      game: { dimension: 'minecraft:overworld' },
+      findBlocks: vi.fn(() => positions),
+      blockAt: vi.fn(() => ({ name: 'spawner' }))
+    };
+    const found = scanLoadedTargets(bot, { id: 'a', host: 'example.org', port: 25565 }, { maxDistance: 16 });
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ x: 1, y: 64, z: 1 });
+    expect(bot.blockAt).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not scan when the bot position is invalid', () => {
+    const bot = { entity: { position: { x: Number.NaN, y: 64, z: 0 } }, findBlocks: vi.fn(), blockAt: vi.fn() };
+    expect(scanLoadedTargets(bot, { id: 'a', host: 'example.org', port: 25565 })).toEqual([]);
+    expect(bot.findBlocks).not.toHaveBeenCalled();
+  });
+
   it('does not scan if the bot has no spawned entity', () => {
     const bot = { entity: null, findBlocks: vi.fn(), blockAt: vi.fn() };
     expect(scanLoadedTargets(bot, { id: 'x', host: 'h', port: 1 })).toEqual([]);
