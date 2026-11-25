@@ -123,7 +123,12 @@ async function stopBot(accountId) {
     return true;
   }
   sessions.delete(accountId);
+  const ended = new Promise(resolve => {
+    const timeout = setTimeout(resolve, 1500);
+    session.bot.once('end', () => { clearTimeout(timeout); resolve(); });
+  });
   try { session.bot.quit('Stopped from MC Auto Base Finder'); } catch {}
+  await ended;
   setAccountStatus(accountId, 'offline', 'Stopped by user');
   return true;
 }
