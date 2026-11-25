@@ -8,15 +8,15 @@ Status labels: `[x]` implemented in source, `[ ]` not implemented, `[~]` partial
 - [x] React + TypeScript desktop UI and navigation
 - [x] Dashboard with honest pending/ready states
 - [x] Local account profile add/list/remove (no credentials or tokens)
-- [ ] Verify dependency installation, typecheck, tests, and Windows package in CI
+- [~] CI dependency installation, typecheck, tests, and Windows package (latest run must be checked)
 - [ ] Verify first installer on the user's Windows 11 PC
 
 ## Phase 2 — Account and bot management
-- [~] Mineflayer connection adapter for one bot (implemented in source; integration test pending)
+- [~] Mineflayer connection adapter for one bot (implemented in source; exact-server integration test pending)
 - [~] Connection lifecycle and safe shutdown (implemented in source; runtime verification pending)
 - [~] Per-account chat and command input (implemented in source; runtime verification pending)
 - [~] Microsoft device-code authentication with tokens cached under local app data; credentials stay out of renderer
-- [ ] Reconnect policy with bounded exponential backoff
+- [x] Reconnect policy with bounded exponential backoff (5 attempts; server kicks pause retries)
 
 ## Phase 3 — Permitted discovery
 - [ ] Confirm target server rules permit bot connections and block scanning before enabling
