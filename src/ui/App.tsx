@@ -36,6 +36,10 @@ function App() {
   useEffect(() => {
     refresh().catch(e => setError(String(e)));
     window.mcFinder?.getAppInfo().then(setAppInfo).catch(() => undefined);
+    const unsubscribe = window.mcFinder?.onBotEvent(event => {
+      if (event.type === 'status') refresh().catch(e => setError(String(e)));
+    });
+    return () => unsubscribe?.();
   }, [refresh]);
 
   const onlineCount = useMemo(() => accounts.filter(a => a.status === 'online').length, [accounts]);
@@ -54,8 +58,13 @@ function App() {
   }
   async function removeAccount(id: string) {
     if (!window.confirm('Remove this saved account profile?')) return;
-    await window.mcFinder.removeAccount(id);
-    await refresh();
+    setError('');
+    try {
+      await window.mcFinder.removeAccount(id);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
   }
 
   const grouped = ['WORKSPACE', 'INTELLIGENCE', 'SYSTEM'];
