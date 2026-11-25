@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { isSafeStand, findPath, explorationCandidates, chooseExplorationRoute } = require('./exploration.cjs');
+const { standY, isSafeStand, findPath, explorationCandidates, chooseExplorationRoute } = require('./exploration.cjs');
 
 function flatWorld({ min = -30, max = 30, hazards = [] } = {}) {
   const hazardSet = new Set(hazards.map(([x, y, z]) => [x, y, z].join(',')));
@@ -15,6 +15,11 @@ function flatWorld({ min = -30, max = 30, hazards = [] } = {}) {
 }
 
 describe('safe loaded-world exploration planner', () => {
+  it('normalizes full-block and half-block standing heights', () => {
+    expect(standY(65)).toBe(65);
+    expect(standY(64.5)).toBe(65);
+    expect(standY(64.999)).toBe(65);
+  });
   it('requires a solid floor and two clear blocks above it', () => {
     const world = flatWorld();
     expect(isSafeStand(world, 0, 1, 0)).toBe(true);
