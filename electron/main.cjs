@@ -234,9 +234,20 @@ async function startRtpDiscovery(accountId) {
     if (!session || session.status !== 'online' || !session.bot.entity) {
       throw new Error('Bot is no longer online; repeated RTP discovery stopped.');
     }
+    const waitForIdleScan = async () => {
+      while (discoveryBusy.has(accountId)) {
+        if (task.cancelled) throw new Error('RTP request cancelled.');
+        if (sessions.get(accountId) !== session || session.status !== 'online') {
+          throw new Error('Bot disconnected while waiting for the previous scan.');
+        }
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    };
+    await waitForIdleScan();
+    if (task.cancelled) throw new Error('RTP request cancelled.');
     emitBotEvent(accountId, 'rtp-status', {
       rtpStatus: 'waiting',
-      detail: 'Sending the configured RTP command and waiting for teleport confirmation.'
+      detail: 'Waiting for the previous scan to finish, then sending the configured RTP command.'
     });
     const result = await rtpManager.start(accountId, session.bot, command);
     if (task.cancelled) throw new Error('RTP request cancelled.');
@@ -249,13 +260,7 @@ async function startRtpDiscovery(accountId) {
     if (!discoveryTimers.has(accountId)) {
       await startDiscovery(accountId);
     } else {
-      while (discoveryBusy.has(accountId)) {
-        if (task.cancelled) throw new Error('RTP request cancelled.');
-        if (sessions.get(accountId) !== session || session.status !== 'online') {
-          throw new Error('Bot disconnected while waiting for the previous scan.');
-        }
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
+      await waitForIdleScan();
       if (task.cancelled) throw new Error('RTP request cancelled.');
       await scanAccountTargets(accountId);
     }
