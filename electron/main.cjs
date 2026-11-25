@@ -241,7 +241,7 @@ async function startExploration(accountId, options = {}) {
           if (!planNext()) return;
         }
       }
-      emitBotEvent(accountId, 'exploration-status', { explorationStatus: 'recovering', detail: 'Movement stalled; recalculating a safe route' });
+      emitBotEvent(accountId, 'exploration-status', { explorationStatus: 'moving', detail: 'Route recalculated after stalled movement' });
       return;
     }
 
