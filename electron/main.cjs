@@ -963,6 +963,7 @@ app.on('before-quit', event => {
   if (shutdownExitAllowed) return;
   event.preventDefault();
   if (!sessionLifecycle.beginShutdown()) return;
+  explorationStartManager.cancelAll();
   for (const accountId of rtpTasks.keys()) cancelRtpDiscovery(accountId);
   rtpManager.cancelAll();
   for (const accountId of reconnectTimers.keys()) clearReconnect(accountId, true);
