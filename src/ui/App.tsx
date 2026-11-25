@@ -75,7 +75,7 @@ function App() {
             {accounts.length === 0 ? <div className="empty-state"><div className="empty-icon">◎</div><h3>No accounts yet</h3><p>Add a server profile to prepare your first connection.</p><button className="secondary-button" onClick={() => setShowAdd(true)}>Add first account</button></div> :
               <div className="account-list">{accounts.map(a => <div className="account-row" key={a.id}><div className="account-avatar">{a.name.slice(0,1).toUpperCase()}</div><div className="account-main"><strong>{a.name}</strong><small>{a.host}:{a.port} · Java {a.version}</small></div><span className={'status ' + a.status}>● {a.status === 'online' ? 'Connected' : a.status === 'connecting' ? 'Connecting' : a.status === 'recovering' ? 'Recovering' : a.status === 'error' ? 'Error' : 'Offline'}</span><button className="text-button danger" onClick={() => removeAccount(a.id)}>Remove</button></div>)}</div>}
           </div>
-          <div className="notice"><strong>Single-bot connection is available.</strong> Open Bot Manager to sign in with Microsoft device code, connect, and use chat. Discovery is available for client-loaded blocks where server rules permit it.</div>
+          <div className="notice"><strong>Multi-session bot management is available.</strong> Open Bot Manager to sign in with Microsoft device code, connect multiple independent profiles, and use per-bot chat. Discovery is available for client-loaded blocks where server rules permit it.</div>
         </section> :
         page === 'Bot Manager' ? <BotManager accounts={accounts} onRefresh={refresh} onGoAccounts={() => setPage('Accounts')} /> :
         page === 'Discovery' ? <Discovery accounts={accounts} /> :
@@ -161,11 +161,11 @@ function Settings({ accounts, onRefresh }: { accounts: AccountProfile[]; onRefre
   return <section>
     <div className="page-heading"><div><div className="eyebrow">APPLICATION CONFIGURATION</div><h1>Settings</h1><p>Configure server-specific behavior without hardcoding commands into the application.</p></div></div>
     <form className="panel" onSubmit={save}>
-      <div className="panel-head"><div><h3>Random teleport command</h3><p>Optional server command used before a fresh loaded-area discovery scan.</p></div><span className="subtle-tag">PER SERVER</span></div>
+      <div className="panel-head"><div><h3>Random teleport command</h3><p>Server command used by the continuous RTP discovery loop.</p></div><span className="subtle-tag">PER SERVER</span></div>
       {accounts.length === 0 ? <div className="empty-state"><p>Add a server profile before configuring its RTP command.</p></div> : <>
         <label>Server profile<select value={selectedId} onChange={event => setSelectedId(event.target.value)}>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} — {account.host}:{account.port}</option>)}</select></label>
         <label>RTP command<input maxLength={128} placeholder="/rtp" value={command} onChange={event => setCommand(event.target.value)} /></label>
-        <p className="form-note">Enter the exact slash command accepted by this server, for example /rtp or /wild. Leave empty to disable RTP. The app sends it once, then waits for a real position or dimension change before scanning. Unsupported commands are not retried automatically.</p>
+        <p className="form-note">Enter the exact slash command accepted by this server, for example /rtp or /wild. Leave empty to disable RTP. The loop sends one command at a time, confirms a real position or dimension change, waits for the new area to load, scans it, then repeats every 30 seconds. The loop stops and reports an error if a command times out or the bot disconnects.</p>
         <div className="modal-actions"><button className="primary-button" disabled={busy || !selected}>{busy ? 'Saving…' : 'Save command'}</button></div>
       </>}
       {message && <div className={message.includes('saved') ? 'notice' : 'error-banner'}>{message}</div>}
@@ -387,7 +387,7 @@ function Stat({ label, value, detail, icon }: { label: string; value: string; de
 }
 function ComingSoon({ page }: { page: Page }) {
   const descriptions: Record<Page, string> = {
-    Dashboard: '', Accounts: '', 'Bot Manager': 'Connection lifecycle, chat, and per-bot controls for the current single-bot adapter.',
+    Dashboard: '', Accounts: '', 'Bot Manager': 'Connection lifecycle, chat, and independent controls for multiple bot sessions.',
     Discovery: 'Inspect client-loaded blocks for spawners and storage targets, only where server rules permit it.',
     'Base Finder': 'A searchable, de-duplicated registry of discovered spawners, chests, shulkers, and custom targets.',
     Map: 'A world view for verified positions and loaded client-side data. No hidden or unloaded chunks.',
