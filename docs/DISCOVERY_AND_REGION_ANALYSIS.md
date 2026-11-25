@@ -29,3 +29,38 @@ Mineflayer discovery currently inspects only blocks already present in the
 connected client's loaded world. It does not move the bot, request chunks, or
 automatically explore new terrain. Movement and route planning remain separate
 future work and must respect the rules of the server being used.
+
+
+## Bounded automatic exploration
+
+The exploration controller is opt-in and starts only after the user presses its
+control in the desktop app. It uses a small A* planner over blocks already
+available through Mineflayer's client-side world view. A candidate standing
+position is accepted only when the block below is solid, the two body spaces
+are clear, and the location is not a known hazard. Unknown/unloaded blocks are
+treated as unsafe rather than guessed.
+
+Movement is limited to a configurable radius from the starting point (128
+blocks by default), uses ordinary forward/jump controls, and disables sprint.
+The controller watches distance-to-waypoint progress, stops controls when a
+waypoint is reached, and attempts route recalculation after a stall. It stops
+when no safe route is available, when the boundary is reached, when the bot
+disconnects, or when the user stops it.
+
+Completed 8-block grid cells are persisted in `exploration-progress.json`,
+separately by server and dimension, so completed cells are not selected again
+after an app restart. Failed or interrupted routes are not marked completed.
+
+The controller is deliberately conservative, not a replacement for a mature
+Minecraft pathfinding library. It does not mine, place blocks, open containers,
+use commands, bypass server protections, or request hidden/unloaded chunk data.
+Terrain such as complex stairs, doors, fluids, moving entities, and server-side
+movement restrictions can still make a route fail; the controller should stop
+rather than claim that a destination was reached.
+
+## Coordinate map
+
+The Discovery screen plots recorded targets and heuristic regions in X/Z space
+relative to the selected bot's current position. Zoom controls change the map
+scale. The map does not invent terrain or render unexplored chunks. Markers are
+limited for renderer performance, while the full target list remains searchable.
