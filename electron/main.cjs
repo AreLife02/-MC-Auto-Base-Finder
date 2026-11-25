@@ -14,6 +14,7 @@ const { createAccountStore } = require('./account-store.cjs');
 const { waitForBotEnd, shutdownSessions } = require('./session-shutdown.cjs');
 const { createSessionLifecycle } = require('./session-lifecycle.cjs');
 const { createSessionStartManager } = require('./session-start-manager.cjs');
+const { createExplorationStartManager } = require('./exploration-start-manager.cjs');
 const { createRtpManager, validateRtpCommand } = require('./rtp-manager.cjs');
 const { createRtpDiscoveryLoop } = require('./rtp-discovery-loop.cjs');
 const { waitForLoadedArea } = require('./world-readiness.cjs');
@@ -25,6 +26,8 @@ const isDev = !app.isPackaged;
 let mainWindow;
 const sessionLifecycle = createSessionLifecycle();
 const sessionStartManager = createSessionStartManager();
+const explorationStartManager = createExplorationStartManager();
+const explorationStartingDiscovery = new Set();
 const rtpManager = createRtpManager();
 const sessions = new Map();
 const accountStatuses = new Map();
@@ -163,7 +166,11 @@ function stopControls(bot) {
 }
 
 function stopExploration(accountId, detail = 'Exploration stopped') {
+  const cancelledStart = explorationStartManager.cancel(accountId);
   const task = explorationTasks.get(accountId);
+  if (!task && explorationStartingDiscovery.has(accountId)) {
+    stopDiscovery(accountId, 'Exploration startup cancelled; its discovery scan was stopped');
+  }
   if (task) {
     recordEvent({ type: 'exploration', level: 'info', accountId, title: 'Automatic exploration stopped', detail });
     clearInterval(task.timer);
@@ -332,28 +339,49 @@ function cancelRtpDiscovery(accountId) {
   return true;
 }
 
-async function startExploration(accountId, options = {}) {
-  sessionLifecycle.assertCanStart();
+function startExploration(accountId, options = {}) {
+  return explorationStartManager.start(accountId, async isCancelled => {
+    sessionLifecycle.assertCanStart();
+    if (isCancelled()) throw new Error('Exploration start was cancelled.');
   if (explorationTasks.has(accountId)) return { started: true, alreadyRunning: true };
   const session = sessions.get(accountId);
   if (!session || session.status !== 'online' || !session.bot.entity) {
     throw new Error('Connect this bot and wait until it is online before starting exploration.');
   }
-  const bot = session.bot;
-  const discoveryWasRunning = discoveryTimers.has(accountId);
-  const accounts = await readAccounts();
-  sessionLifecycle.assertCanStart();
-  const account = accounts.find(item => item.id === accountId);
-  if (!account) throw new Error('Saved server profile was not found.');
-  const serverKey = normalizeServer(account.host + ':' + account.port);
-  const dimensionKey = bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown';
-  const persistedVisited = await explorationStore.getVisited(serverKey, dimensionKey);
-  sessionLifecycle.assertCanStart();
-  if (!discoveryWasRunning) await startDiscovery(accountId);
-  sessionLifecycle.assertCanStart();
-  const origin = { x: bot.entity.position.x, y: standY(bot.entity.position.y), z: bot.entity.position.z };
+    const bot = session.bot;
+    const ensureActive = () => {
+      sessionLifecycle.assertCanStart();
+      if (isCancelled()) throw new Error('Exploration start was cancelled.');
+      if (sessions.get(accountId) !== session || session.status !== 'online' || !bot.entity) {
+        throw new Error('Bot disconnected while exploration was starting.');
+      }
+    };
+    const discoveryWasRunning = discoveryTimers.has(accountId);
+    let ownsDiscovery = false;
+    try {
+      const accounts = await readAccounts();
+      ensureActive();
+      const account = accounts.find(item => item.id === accountId);
+      if (!account) throw new Error('Saved server profile was not found.');
+      const serverKey = normalizeServer(account.host + ':' + account.port);
+      const dimensionKey = bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown';
+      const persistedVisited = await explorationStore.getVisited(serverKey, dimensionKey);
+      ensureActive();
+      if (!discoveryWasRunning) {
+        explorationStartingDiscovery.add(accountId);
+        try {
+          await startDiscovery(accountId);
+          ownsDiscovery = true;
+        } finally {
+          explorationStartingDiscovery.delete(accountId);
+        }
+        ensureActive();
+      }
+      const currentDimension = bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown';
+      if (currentDimension !== dimensionKey) throw new Error('Dimension changed while exploration was starting.');
+      const origin = { x: bot.entity.position.x, y: standY(bot.entity.position.y), z: bot.entity.position.z };
   const task = {
-    bot, origin, route: null, routeIndex: 1, goal: null, cellKey: null, ownsDiscovery: !discoveryWasRunning,
+    bot, origin, route: null, routeIndex: 1, goal: null, cellKey: null, ownsDiscovery,
     serverKey, dimensionKey,
     visited: persistedVisited, ring: 0, lastDistance: Infinity, lastProgressAt: Date.now(),
     stuckAttempts: 0, maxDistance: Math.max(32, Math.min(Number(options.maxDistance) || 128, 256)),
@@ -517,7 +545,14 @@ async function startExploration(accountId, options = {}) {
     maxDistance: task.maxDistance
   });
   tick();
-  return { started: explorationTasks.has(accountId), alreadyRunning: false };
+      return { started: explorationTasks.has(accountId), alreadyRunning: false };
+    } catch (error) {
+      if (ownsDiscovery && !explorationTasks.has(accountId)) {
+        stopDiscovery(accountId, 'Exploration startup failed or was cancelled');
+      }
+      throw error;
+    }
+  });
 }
 
 function authCacheDir(accountId) {
