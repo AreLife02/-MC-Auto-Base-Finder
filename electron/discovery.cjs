@@ -30,6 +30,9 @@ function scanLoadedTargets(bot, account, options = {}) {
     return [];
   }
   if (!account || !account.id || !account.host || !Number.isInteger(account.port)) return [];
+  const origin = bot.entity.position;
+  if (![origin.x, origin.y, origin.z].every(Number.isFinite)) return [];
+  const maxDistanceSquared = maxDistance * maxDistance;
 
   // Query categories independently so nearby chests cannot consume the entire
   // result limit and hide rare spawners or shulker boxes.
@@ -43,8 +46,12 @@ function scanLoadedTargets(bot, account, options = {}) {
       maxDistance,
       count
     });
-    for (const position of positions || []) {
+    for (const position of Array.isArray(positions) ? positions.slice(0, count) : []) {
       if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y) || !Number.isFinite(position.z)) continue;
+      const dx = position.x - origin.x;
+      const dy = position.y - origin.y;
+      const dz = position.z - origin.z;
+      if (dx * dx + dy * dy + dz * dz > maxDistanceSquared) continue;
       const key = [Math.floor(position.x), Math.floor(position.y), Math.floor(position.z)].join(',');
       if (!positionsByKey.has(key)) positionsByKey.set(key, position);
     }
