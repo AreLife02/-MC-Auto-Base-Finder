@@ -15,6 +15,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Local account profile management
 - [x] Local persistence for account profiles
 - [x] Serialized account-profile updates with atomic writes and valid-backup recovery
+- [x] Account-profile store exposes a flush barrier and is included in graceful shutdown
 - [~] CI dependency installation, typecheck, automated tests, renderer build, and Windows NSIS packaging (last successful run: `45688245097` on `5be6db...`; recent newer-head attempts failed before runner allocation, with no steps executed; rerun and verify the current PR head)
 - [ ] Install and verify the Windows installer on a clean Windows 11 environment
 
@@ -91,8 +92,10 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Profile-scoped IPC actions reject non-v4 or malformed account identifiers before reaching bot, RTP, discovery, or profile operations.
 - [x] Added IPC sender validation tests for wrong windows, subframes, external origins, and spoofed development hostnames.
 - [x] Repeated `before-quit` events are prevented from bypassing graceful shutdown; pending exploration starts are cancelled before shutdown.
+- [x] Account, target, event, and exploration write queues are all flushed before the final application quit.
+- [x] RTP discovery remains bound to the bot session that started it; RTP command changes cancel the active loop before the new command is persisted.
 - [ ] Run the full automated test suite and Windows packaging on the current branch HEAD.
-- [ ] Confirm a workflow run actually executes steps for the current HEAD; the latest inspectable PR run (`45695527173`, head `3afac2e`) failed with an empty job step list even after a retry. Current HEAD `3aae5d37` has no associated PR-triggered run returned by the available GitHub status endpoint.
+- [ ] Confirm a workflow run actually executes steps for the current HEAD; the latest inspectable PR run (`45695527173`, head `3afac2e`) failed with an empty job step list even after a retry. The current PR HEAD has no associated PR-triggered run returned by the available GitHub status endpoint.
 
 ## Latest branch hardening — awaiting CI verification
 
