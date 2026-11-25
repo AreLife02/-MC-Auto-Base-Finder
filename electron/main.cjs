@@ -132,6 +132,7 @@ function stopDiscovery(accountId, detail = 'Discovery stopped') {
 }
 
 async function startDiscovery(accountId) {
+  sessionLifecycle.assertCanStart();
   if (discoveryTimers.has(accountId)) return { started: true, alreadyRunning: true };
   const session = sessions.get(accountId);
   if (!session || session.status !== 'online') throw new Error('Connect this bot and wait until it is online before starting discovery.');
@@ -201,6 +202,7 @@ function readLoadedBlock(bot, x, y, z) {
 }
 
 async function startRtpDiscovery(accountId) {
+  sessionLifecycle.assertCanStart();
   if (rtpTasks.has(accountId)) throw new Error('An RTP discovery request is already running for this bot.');
   const task = { cancelled: false };
   rtpTasks.set(accountId, task);
@@ -208,6 +210,7 @@ async function startRtpDiscovery(accountId) {
   const session = sessions.get(accountId);
   if (!session || session.status !== 'online' || !session.bot.entity) throw new Error('Connect this bot and wait until it is online before requesting RTP.');
   const accounts = await readAccounts();
+  sessionLifecycle.assertCanStart();
   const account = accounts.find(item => item.id === accountId);
   if (!account) throw new Error('Saved server profile was not found.');
   const command = validateRtpCommand(account.rtpCommand);
@@ -244,6 +247,7 @@ function cancelRtpDiscovery(accountId) {
 }
 
 async function startExploration(accountId, options = {}) {
+  sessionLifecycle.assertCanStart();
   if (explorationTasks.has(accountId)) return { started: true, alreadyRunning: true };
   const session = sessions.get(accountId);
   if (!session || session.status !== 'online' || !session.bot.entity) {
@@ -252,12 +256,15 @@ async function startExploration(accountId, options = {}) {
   const bot = session.bot;
   const discoveryWasRunning = discoveryTimers.has(accountId);
   const accounts = await readAccounts();
+  sessionLifecycle.assertCanStart();
   const account = accounts.find(item => item.id === accountId);
   if (!account) throw new Error('Saved server profile was not found.');
   const serverKey = normalizeServer(account.host + ':' + account.port);
   const dimensionKey = bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown';
   const persistedVisited = await explorationStore.getVisited(serverKey, dimensionKey);
+  sessionLifecycle.assertCanStart();
   if (!discoveryWasRunning) await startDiscovery(accountId);
+  sessionLifecycle.assertCanStart();
   const origin = { x: bot.entity.position.x, y: standY(bot.entity.position.y), z: bot.entity.position.z };
   const task = {
     bot, origin, route: null, routeIndex: 1, goal: null, cellKey: null, ownsDiscovery: !discoveryWasRunning,
