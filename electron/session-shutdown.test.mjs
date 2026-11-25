@@ -3,9 +3,28 @@ import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { shutdownSessions } = require('./session-shutdown.cjs');
+const { waitForBotEnd, shutdownSessions } = require('./session-shutdown.cjs');
 
 describe('graceful bot session shutdown', () => {
+  it('removes the end listener after a normal bot disconnect', async () => {
+    const bot = new EventEmitter();
+    bot.quit = reason => {
+      expect(reason).toBe('Stopped from MC Auto Base Finder');
+      setImmediate(() => bot.emit('end'));
+    };
+    const pending = waitForBotEnd(bot, 100, 'Stopped from MC Auto Base Finder');
+    expect(bot.listenerCount('end')).toBe(1);
+    await pending;
+    expect(bot.listenerCount('end')).toBe(0);
+  });
+
+  it('removes the end listener when the bounded wait times out', async () => {
+    const bot = new EventEmitter();
+    bot.quit = () => {};
+    await waitForBotEnd(bot, 5, 'Stop');
+    expect(bot.listenerCount('end')).toBe(0);
+  });
+
   it('waits for every bot end event and removes its session', async () => {
     const sessions = new Map();
     for (const id of ['a', 'b']) {
