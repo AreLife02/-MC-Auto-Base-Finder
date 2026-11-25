@@ -1,5 +1,6 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { randomUUID } = require('node:crypto');
 
 const MAX_TARGETS = 10000;
 const VALID_TYPES = new Set(['spawner', 'shulker', 'container']);
@@ -96,11 +97,11 @@ function createTargetStore(filePath, options = {}) {
     }
   }
 
-  async function preserveValidPrimary() {
+  async function preserveValidPrimary(suffix) {
     try {
       const parsed = JSON.parse(await fs.readFile(filePath, 'utf8'));
       if (!Array.isArray(parsed)) return;
-      const backupTemporaryPath = backupPath + '.' + process.pid + '.tmp';
+      const backupTemporaryPath = backupPath + '.' + suffix + '.tmp';
       try {
         await fs.copyFile(filePath, backupTemporaryPath);
         await fs.rename(backupTemporaryPath, backupPath);
@@ -126,8 +127,9 @@ function createTargetStore(filePath, options = {}) {
     const snapshot = mergeTargets([], targets, limit);
     const operation = writeQueue.then(async () => {
       await fs.mkdir(path.dirname(filePath), { recursive: true });
-      await preserveValidPrimary();
-      const temporaryPath = filePath + '.' + process.pid + '.tmp';
+      const suffix = process.pid + '.' + randomUUID();
+      await preserveValidPrimary(suffix);
+      const temporaryPath = filePath + '.' + suffix + '.tmp';
       try {
         await fs.writeFile(temporaryPath, JSON.stringify(snapshot), { encoding: 'utf8', mode: 0o600 });
         await fs.rename(temporaryPath, filePath);
@@ -145,8 +147,9 @@ function createTargetStore(filePath, options = {}) {
       const current = await readDirect();
       const merged = mergeTargets(current, incoming, limit);
       await fs.mkdir(path.dirname(filePath), { recursive: true });
-      await preserveValidPrimary();
-      const temporaryPath = filePath + '.' + process.pid + '.tmp';
+      const suffix = process.pid + '.' + randomUUID();
+      await preserveValidPrimary(suffix);
+      const temporaryPath = filePath + '.' + suffix + '.tmp';
       try {
         await fs.writeFile(temporaryPath, JSON.stringify(merged), { encoding: 'utf8', mode: 0o600 });
         await fs.rename(temporaryPath, filePath);
