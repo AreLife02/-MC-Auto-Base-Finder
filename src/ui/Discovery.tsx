@@ -73,7 +73,7 @@ export default function Discovery({ accounts }: Props) {
     .filter(target => !botDimension || target.dimension === botDimension)
     .filter(target => filter === 'all' || target.type === filter)
     .filter(target => !search || [target.block, target.server, target.dimension, target.type, target.x, target.y, target.z].some(value => String(value).toLocaleLowerCase().includes(search.toLocaleLowerCase())))
-    .sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)), [targets, selected, filter, search]);
+    .sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)), [targets, selected, filter, search, botDimension]);
 
   async function start() {
     if (!selectedId || !selected || selected.status !== 'online') return;
