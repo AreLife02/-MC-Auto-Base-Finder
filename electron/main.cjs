@@ -70,6 +70,10 @@ async function scanAccountTargets(accountId, generation = discoveryGeneration.ge
     stopDiscovery(accountId, 'Bot is no longer online');
     return;
   }
+  const isCurrentScan = () =>
+    generation === discoveryGeneration.get(accountId) &&
+    sessions.get(accountId) === session &&
+    session.status === 'online';
   discoveryBusy.add(accountId);
   try {
     if (session.bot.entity) {
@@ -80,6 +84,7 @@ async function scanAccountTargets(accountId, generation = discoveryGeneration.ge
       });
     }
     const accounts = await readAccounts();
+    if (!isCurrentScan()) return;
     const account = accounts.find(item => item.id === accountId);
     if (!account) throw new Error('Saved server profile was not found.');
     const found = scanLoadedTargets(session.bot, account, { maxDistance: 48 });
@@ -93,10 +98,11 @@ async function scanAccountTargets(accountId, generation = discoveryGeneration.ge
 
     discoveryErrorSignatures.delete(accountId);
     const stored = await readTargets();
+    if (!isCurrentScan()) return;
     const knownKeys = new Set(stored.map(targetKey));
     const newlyFound = found.filter(item => !knownKeys.has(targetKey(item)));
     const updated = await targetStore.upsert(found);
-    if (generation !== discoveryGeneration.get(accountId)) return;
+    if (!isCurrentScan()) return;
     if (newlyFound.length) {
       const activeServer = normalizeServer(account.host + ':' + account.port);
       for (const region of analyzeRegions(updated).filter(item => item.server === activeServer && item.score >= 65)) {
@@ -114,7 +120,7 @@ async function scanAccountTargets(accountId, generation = discoveryGeneration.ge
     });
     emitBotEvent(accountId, 'discovery-status', { discoveryStatus: 'scanning', detail: newlyFound.length ? `Found ${newlyFound.length} new target(s)` : `Area checked; ${found.length} known target(s) refreshed` });
   } catch (error) {
-    if (generation === discoveryGeneration.get(accountId)) {
+    if (isCurrentScan()) {
       const detail = error.message || String(error);
       const signature = detail.slice(0, 300);
       const previous = discoveryErrorSignatures.get(accountId);
