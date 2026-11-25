@@ -685,7 +685,10 @@ function registerIpc() {
       if (!found) throw new Error('Saved server profile was not found.');
       return next;
     });
-    return updated.find(account => account.id === accountId);
+    const saved = updated.find(account => account.id === accountId);
+    if (!saved) return null;
+    const { discordWebhookEncrypted, ...safeAccount } = saved;
+    return { ...safeAccount, discordWebhookConfigured: Boolean(discordWebhookEncrypted) };
   });
   ipcMain.handle('accounts:set-discord-webhook', async (_event, id, rawWebhook) => {
     const accountId = String(id || '');
