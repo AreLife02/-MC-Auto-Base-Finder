@@ -33,6 +33,21 @@ describe('discovery store normalization and merging', () => {
     expect(targetKey(target)).not.toBe(targetKey({ ...target, server: 'other.example:25565' }));
   });
 
+  it('persists a changed target block type at the same coordinate', () => {
+    const original = sample();
+    const replacement = sample({
+      block: 'purple_shulker_box',
+      type: 'shulker',
+      firstSeen: '2026-02-01T00:00:00.000Z',
+      lastSeen: '2026-02-02T00:00:00.000Z'
+    });
+    const [updated] = mergeTargets([original], [replacement]);
+    expect(updated.block).toBe('purple_shulker_box');
+    expect(updated.type).toBe('shulker');
+    expect(updated.firstSeen).toBe(original.firstSeen);
+    expect(updated.lastSeen).toBe(replacement.lastSeen);
+  });
+
   it('preserves firstSeen while refreshing lastSeen and caps stored records', () => {
     const updated = mergeTargets([sample()], [sample({ firstSeen: '2026-02-01T00:00:00.000Z', lastSeen: '2026-02-02T00:00:00.000Z' })]);
     expect(updated).toHaveLength(1);
