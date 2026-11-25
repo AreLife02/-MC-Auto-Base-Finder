@@ -14,6 +14,7 @@ const { waitForBotEnd, shutdownSessions } = require('./session-shutdown.cjs');
 const { createSessionLifecycle } = require('./session-lifecycle.cjs');
 const { createSessionStartManager } = require('./session-start-manager.cjs');
 const { createRtpManager, validateRtpCommand } = require('./rtp-manager.cjs');
+const { createRtpDiscoveryLoop } = require('./rtp-discovery-loop.cjs');
 const { waitForLoadedArea } = require('./world-readiness.cjs');
 const { createEventStore } = require('./event-store.cjs');
 const { validateDiscordWebhookUrl, sendDiscordWebhook } = require('./discord-webhook.cjs');
@@ -206,39 +207,95 @@ function readLoadedBlock(bot, x, y, z) {
 
 async function startRtpDiscovery(accountId) {
   sessionLifecycle.assertCanStart();
-  if (rtpTasks.has(accountId)) throw new Error('An RTP discovery request is already running for this bot.');
-  const task = { cancelled: false };
-  rtpTasks.set(accountId, task);
-  try {
-  const session = sessions.get(accountId);
-  if (!session || session.status !== 'online' || !session.bot.entity) throw new Error('Connect this bot and wait until it is online before requesting RTP.');
+  if (rtpTasks.has(accountId)) throw new Error('RTP discovery is already running for this bot.');
+  const initialSession = sessions.get(accountId);
+  if (!initialSession || initialSession.status !== 'online' || !initialSession.bot.entity) {
+    throw new Error('Connect this bot and wait until it is online before requesting RTP.');
+  }
   const accounts = await readAccounts();
   sessionLifecycle.assertCanStart();
-
   const account = accounts.find(item => item.id === accountId);
   if (!account) throw new Error('Saved server profile was not found.');
   const command = validateRtpCommand(account.rtpCommand);
-  emitBotEvent(accountId, 'rtp-status', { rtpStatus: 'waiting', detail: 'Sending the configured server command and waiting for teleport confirmation.' });
-  try {
+  const task = { cancelled: false, loop: null, failure: null };
+  rtpTasks.set(accountId, task);
+
+  const performHop = async () => {
+    if (task.cancelled) throw new Error('RTP request cancelled.');
+    sessionLifecycle.assertCanStart();
+    const session = sessions.get(accountId);
+    if (!session || session.status !== 'online' || !session.bot.entity) {
+      throw new Error('Bot is no longer online; repeated RTP discovery stopped.');
+    }
+    emitBotEvent(accountId, 'rtp-status', {
+      rtpStatus: 'waiting',
+      detail: 'Sending the configured RTP command and waiting for teleport confirmation.'
+    });
     const result = await rtpManager.start(accountId, session.bot, command);
     if (task.cancelled) throw new Error('RTP request cancelled.');
     await waitForLoadedArea(session.bot, { timeoutMs: 12000, isCancelled: () => task.cancelled });
     if (task.cancelled) throw new Error('RTP request cancelled.');
-    if (sessions.get(accountId) !== session || session.status !== 'online') throw new Error('Bot disconnected after teleport.');
-    await startDiscovery(accountId);
-    recordEvent({ type: 'rtp', level: 'success', accountId, title: 'RTP teleport confirmed', detail: `New location ${Math.floor(result.position.x)}, ${Math.floor(result.position.y)}, ${Math.floor(result.position.z)} (${result.dimension})` });
-    emitBotEvent(accountId, 'rtp-status', {
-      rtpStatus: 'success',
-      detail: `Teleport confirmed at ${Math.floor(result.position.x)}, ${Math.floor(result.position.y)}, ${Math.floor(result.position.z)}. Discovery is running.`
-    });
-    return { started: true, position: result.position, dimension: result.dimension };
+    if (sessions.get(accountId) !== session || session.status !== 'online') {
+      throw new Error('Bot disconnected after teleport.');
+    }
+
+    if (!discoveryTimers.has(accountId)) {
+      await startDiscovery(accountId);
+    } else {
+      while (discoveryBusy.has(accountId)) {
+        if (task.cancelled) throw new Error('RTP request cancelled.');
+        if (sessions.get(accountId) !== session || session.status !== 'online') {
+          throw new Error('Bot disconnected while waiting for the previous scan.');
+        }
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      if (task.cancelled) throw new Error('RTP request cancelled.');
+      await scanAccountTargets(accountId);
+    }
+    if (task.cancelled) throw new Error('RTP request cancelled.');
+    return result;
+  };
+
+  const loop = createRtpDiscoveryLoop({
+    intervalMs: 30000,
+    performHop,
+    onHop: (result, hopCount) => {
+      recordEvent({
+        type: 'rtp',
+        level: 'success',
+        accountId,
+        title: hopCount === 1 ? 'RTP teleport confirmed' : 'Next RTP location discovered',
+        detail: `Hop ${hopCount}: ${Math.floor(result.position.x)}, ${Math.floor(result.position.y)}, ${Math.floor(result.position.z)} (${result.dimension})`
+      });
+      emitBotEvent(accountId, 'rtp-status', {
+        rtpStatus: 'running',
+        detail: `Hop ${hopCount} confirmed at ${Math.floor(result.position.x)}, ${Math.floor(result.position.y)}, ${Math.floor(result.position.z)}. The area was scanned; the next RTP is scheduled in 30 seconds.`
+      });
+    },
+    onError: error => {
+      task.failure = error;
+      recordEvent({ type: 'rtp', level: 'warning', accountId, title: 'Repeated RTP discovery stopped', detail: error.message || String(error) });
+      emitBotEvent(accountId, 'rtp-status', { rtpStatus: 'error', detail: error.message || String(error) });
+    },
+    onStop: () => {
+      if (rtpTasks.get(accountId) === task) rtpTasks.delete(accountId);
+      if (task.cancelled) {
+        emitBotEvent(accountId, 'rtp-status', { rtpStatus: 'idle', detail: 'Repeated RTP discovery cancelled.' });
+      } else if (task.failure) {
+        emitBotEvent(accountId, 'rtp-status', { rtpStatus: 'error', detail: task.failure.message || String(task.failure) });
+      }
+    }
+  });
+  task.loop = loop;
+  const run = loop.start();
+  task.run = run;
+
+  try {
+    const first = await run.firstHop;
+    return { started: true, position: first.position, dimension: first.dimension };
   } catch (error) {
-    if (!String(error.message || error).toLowerCase().includes('cancelled')) recordEvent({ type: 'rtp', level: 'warning', accountId, title: 'RTP request failed', detail: error.message || String(error) });
-    emitBotEvent(accountId, 'rtp-status', { rtpStatus: String(error.message || error).toLowerCase().includes('cancelled') ? 'idle' : 'error', detail: error.message || String(error) });
+    if (rtpTasks.get(accountId) === task && !loop.isRunning()) rtpTasks.delete(accountId);
     throw error;
-  }
-  } finally {
-    if (rtpTasks.get(accountId) === task) rtpTasks.delete(accountId);
   }
 }
 
@@ -247,6 +304,7 @@ function cancelRtpDiscovery(accountId) {
   if (!task) return false;
   task.cancelled = true;
   rtpManager.cancelAccount(accountId);
+  if (task.loop) task.loop.cancel();
   return true;
 }
 
