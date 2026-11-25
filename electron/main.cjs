@@ -7,6 +7,7 @@ const { targetKey, scanLoadedTargets } = require('./discovery.cjs');
 const { createTargetStore } = require('./discovery-store.cjs');
 const { analyzeRegions } = require('./region-analysis.cjs');
 const { chooseExplorationRoute, findPath } = require('./exploration.cjs');
+const { createExplorationStore } = require('./exploration-store.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -33,6 +34,7 @@ function targetFile() {
 }
 
 const targetStore = createTargetStore(targetFile(), { maxTargets: MAX_STORED_TARGETS });
+const explorationStore = createExplorationStore(path.join(app.getPath('userData'), 'exploration-progress.json'));
 const readTargets = () => targetStore.read();
 const writeTargets = targets => targetStore.write(targets);
 
@@ -112,17 +114,23 @@ function readLoadedBlock(bot, x, y, z) {
   }
 }
 
-function startExploration(accountId, options = {}) {
+async function startExploration(accountId, options = {}) {
   if (explorationTasks.has(accountId)) return { started: true, alreadyRunning: true };
   const session = sessions.get(accountId);
   if (!session || session.status !== 'online' || !session.bot.entity) {
     throw new Error('Connect this bot and wait until it is online before starting exploration.');
   }
   const bot = session.bot;
+  const accounts = await readAccounts();
+  const account = accounts.find(item => item.id === accountId);
+  if (!account) throw new Error('Saved server profile was not found.');
+  const serverKey = account.host + ':' + account.port;
+  const dimensionKey = bot.game && bot.game.dimension ? String(bot.game.dimension) : 'unknown';
+  const persistedVisited = await explorationStore.getVisited(serverKey, dimensionKey);
   const origin = { x: Math.floor(bot.entity.position.x), y: Math.floor(bot.entity.position.y), z: Math.floor(bot.entity.position.z) };
   const task = {
     bot, origin, route: null, routeIndex: 1, goal: null, cellKey: null,
-    visited: new Set(), ring: 0, lastDistance: Infinity, lastProgressAt: Date.now(),
+    visited: persistedVisited, ring: 0, lastDistance: Infinity, lastProgressAt: Date.now(),
     stuckAttempts: 0, maxDistance: Math.max(32, Math.min(Number(options.maxDistance) || 128, 256)),
     radius: Math.max(6, Math.min(Number(options.radius) || 8, 16)), timer: null
   };
@@ -169,7 +177,10 @@ function startExploration(accountId, options = {}) {
       return;
     }
     if (!task.route || task.routeIndex >= task.route.length) {
-      if (task.cellKey) task.visited.add(task.cellKey);
+      if (task.cellKey) {
+        task.visited.add(task.cellKey);
+        explorationStore.markVisited(serverKey, dimensionKey, task.cellKey).catch(error => emitBotEvent(accountId, 'exploration-status', { explorationStatus: 'moving', detail: 'Progress save warning: ' + (error.message || String(error)) }));
+      }
       if (!planNext()) return;
     }
 
@@ -392,6 +403,7 @@ async function startBot(accountId) {
 }
 
 async function stopBot(accountId) {
+  stopExploration(accountId, 'Stopped by user');
   stopDiscovery(accountId, 'Stopped by user');
   clearReconnect(accountId, true);
   const session = sessions.get(accountId);
