@@ -42,6 +42,8 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
   }, [selectedId, onRefresh]);
 
   const selected = accounts.find(account => account.id === selectedId);
+  const activeBotCount = accounts.filter(account => ['online', 'connecting', 'recovering'].includes(account.status)).length;
+  const botSlotsRemaining = Math.max(0, 30 - activeBotCount);
   async function start(accountId: string) {
     if (!window.confirm('Only continue if this Minecraft server allows automated clients and alternate accounts. The bot will use Microsoft device-code sign-in. Continue?')) return;
     setBusyId(accountId); setError(''); setAuthCode(null);
@@ -63,7 +65,7 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
   }
 
   return <section>
-    <div className="page-heading"><div><div className="eyebrow">LIVE CONNECTIONS</div><h1>Bot manager</h1><p>Manage independent Minecraft client sessions, inspect each connection state, and use per-bot chat.</p></div><span className="subtle-tag">MULTI-SESSION</span></div>
+    <div className="page-heading"><div><div className="eyebrow">LIVE CONNECTIONS</div><h1>Bot manager</h1><p>Manage independent Minecraft client sessions, inspect each connection state, and use per-bot chat.</p></div><span className="subtle-tag">{activeBotCount} / 30 ACTIVE</span></div>
     {error && <div className="error-banner">{error}</div>}
     {accounts.length === 0 ? <div className="panel empty-state"><div className="empty-icon">◈</div><h3>No saved profiles</h3><p>Add a Minecraft server profile before starting a bot.</p><button className="secondary-button" onClick={onGoAccounts}>Open accounts</button></div> :
       <div className="bot-layout">
@@ -73,10 +75,10 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
             <div className="account-main"><strong>{account.name}</strong><small>{account.host}:{account.port}</small><span className={'bot-state ' + account.status}>{account.status}</span></div>
             <div className="bot-controls">
               {account.status === 'online' || account.status === 'connecting' || account.status === 'recovering' ? <button className="mini-button stop" disabled={busyId === account.id} onClick={e => { e.stopPropagation(); stop(account.id); }}>Stop</button> :
-                <button className="mini-button start" disabled={busyId === account.id} onClick={e => { e.stopPropagation(); start(account.id); }}>{busyId === account.id ? '…' : 'Start'}</button>}
+                <button className="mini-button start" disabled={busyId === account.id || botSlotsRemaining === 0} onClick={e => { e.stopPropagation(); start(account.id); }}>{busyId === account.id ? '…' : 'Start'}</button>}
             </div>
           </div>)}
-          <div className="bot-safety-note">Only connect to servers that explicitly permit bot clients. Discovery and movement are separate controls; they stay off until you start them.</div>
+          <div className="bot-safety-note">Active sessions: {activeBotCount}/30. {botSlotsRemaining} slot(s) available. The 30-session limit is a software ceiling, not a performance guarantee; increase bot count gradually and stop if CPU, RAM, or server limits are reached. Only connect to servers that explicitly permit bot clients. Discovery and movement stay off until separately enabled.</div>
         </div>
         <div className="panel chat-panel"><div className="panel-head"><div><h3>{selected ? selected.name : 'Bot chat'}</h3><p>{selected ? selected.host + ':' + selected.port : 'Select a client'}</p></div><span className={'connection-badge ' + (selected?.status || 'offline')}>● {selected?.status || 'offline'}</span></div>
           <div className="chat-log">{messages.length === 0 ? <div className="chat-empty"><span>⌁</span><strong>No chat activity</strong><small>Start a client to see server messages here.</small></div> : messages.map((message, index) => <div key={message.at + index} className={'chat-message ' + message.direction}><time>{new Date(message.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time><p>{message.message}</p></div>)}</div>
