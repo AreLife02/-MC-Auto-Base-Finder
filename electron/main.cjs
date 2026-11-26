@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 const mineflayer = require('mineflayer');
+const { MAX_ACTIVE_BOTS, hasBotCapacity } = require('./bot-capacity.cjs');
 const { normalizeServer, scanLoadedTargets } = require('./discovery.cjs');
 const { createTargetStore } = require('./discovery-store.cjs');
 const { analyzeRegions } = require('./region-analysis.cjs');
@@ -678,6 +679,11 @@ async function startBotInternal(accountId, isCancelled) {
   sessionLifecycle.assertCanStart();
   if (isCancelled()) throw new Error('Bot startup was cancelled.');
   if (sessions.has(accountId)) return { started: true, alreadyRunning: true };
+  if (!hasBotCapacity(sessions.size)) {
+    const detail = `Maximum of ${MAX_ACTIVE_BOTS} active bot sessions reached. Stop a bot before starting another.`;
+    setAccountStatus(accountId, 'error', detail);
+    throw new Error(detail);
+  }
   setAccountStatus(accountId, 'connecting', 'Starting Microsoft device-code authentication');
 
   let bot;
