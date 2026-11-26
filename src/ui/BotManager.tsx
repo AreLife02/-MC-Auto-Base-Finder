@@ -28,6 +28,10 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
     setAuthCode(null);
     window.mcFinder.getChatHistory(selectedId).then(items => { if (active) setMessages(items); }).catch(e => { if (active) setError(String(e)); });
     const unsubscribe = window.mcFinder.onBotEvent(event => {
+      if (event.type === 'auth-code' && event.userCode) {
+        const accountName = accounts.find(account => account.id === event.accountId)?.name || 'Minecraft account';
+        setAuthCode({ code: event.userCode, uri: event.verificationUri || 'https://www.microsoft.com/link', expiresIn: event.expiresIn, accountName });
+      }
       if (event.accountId !== selectedId) return;
       if (event.type === 'chat' && event.message) {
         setMessages(current => [...current, {
@@ -35,10 +39,6 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
           message: event.message || '',
           at: event.at
         }].slice(-200));
-      }
-      if (event.type === 'auth-code' && event.userCode) {
-        const accountName = accounts.find(account => account.id === event.accountId)?.name || 'Minecraft account';
-        setAuthCode({ code: event.userCode, uri: event.verificationUri || 'https://www.microsoft.com/link', expiresIn: event.expiresIn, accountName });
       }
       if (event.type === 'status' && event.status === 'error') setError(event.detail || 'Connection error');
     });
@@ -89,6 +89,7 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
         const account = group[index];
         setBatchProgress('Connecting ' + (index + 1) + '/' + group.length + ': ' + account.name + '. Complete Microsoft sign-in if prompted.');
         const online = waitForOnline(account.id);
+        online.catch(() => undefined);
         setBusyId(account.id);
         try {
           await window.mcFinder.startBot(account.id);
