@@ -23,7 +23,7 @@ const navigation: { label: Page; icon: string; group: string }[] = [
 function App() {
   const [page, setPage] = useState<Page>('Dashboard');
   const [accounts, setAccounts] = useState<AccountProfile[]>([]);
-  const [appInfo, setAppInfo] = useState<{ version: string; platform: string; packaged: boolean } | null>(null);
+  const [appInfo, setAppInfo] = useState<{ version: string; platform: string; packaged: boolean; tokenProtection: string } | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -98,7 +98,7 @@ function App() {
         page === 'Notifications' || page === 'History' ? <EventLog page={page} /> :
         <ComingSoon page={page} />}
       </div>
-      <footer className="statusbar"><span><i /> ALL SYSTEMS IDLE</span><span>{appInfo ? `APP v${appInfo.version} · ${appInfo.platform.toUpperCase()}` : 'DESKTOP PREVIEW'} <b>·</b> MINECRAFT JAVA 1.21.11 TARGET</span></footer>
+      <footer className="statusbar"><span><i /> ALL SYSTEMS IDLE</span><span>{appInfo ? `APP v${appInfo.version} · ${appInfo.platform.toUpperCase()}` : 'DESKTOP PREVIEW'} <b>·</b> MINECRAFT JAVA 1.21.11 TARGET</span>{appInfo ? <span title="How Microsoft sign-in tokens are stored on this computer">TOKENS: {appInfo.tokenProtection === 'encrypted' ? 'ENCRYPTED (WINDOWS DPAPI)' : appInfo.tokenProtection === 'memory-only' ? 'MEMORY ONLY' : 'NOT ENCRYPTED'}</span> : null}</footer>
     </main>
     {showAdd && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowAdd(false); }}><form className="modal" onSubmit={addAccount}><div className="modal-head"><div><div className="eyebrow">NEW PROFILE</div><h2>Add account</h2></div><button type="button" className="close-button" onClick={() => setShowAdd(false)}>×</button></div>
       <label>Profile name<input required maxLength={40} placeholder="My survival account" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>

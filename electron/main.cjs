@@ -11,6 +11,7 @@ const { analyzeRegions } = require('./region-analysis.cjs');
 const { chooseExplorationRoute, findPath, isSafeStand, isSafeTransition, standY } = require('./exploration.cjs');
 const { createExplorationStore } = require('./exploration-store.cjs');
 const { createExplorationCoordinator } = require('./exploration-coordinator.cjs');
+const { createTokenVault, probeCacheFactorySupport } = require('./token-vault.cjs');
 const { createAccountStore } = require('./account-store.cjs');
 const { waitForBotEnd, shutdownSessions, canPublishStoppedStatus } = require('./session-shutdown.cjs');
 const { canHandleSessionEvent } = require('./session-event-guard.cjs');
@@ -568,6 +569,44 @@ function startExploration(accountId, options = {}) {
   });
 }
 
+// --- Microsoft token protection -------------------------------------------
+// Tokens are stored through safeStorage (Windows DPAPI) via a prismarine-auth cache
+// factory. States: 'encrypted', 'memory-only' (OS encryption unavailable; nothing is
+// written), 'plaintext-fallback' (installed auth library lacks cache-factory support)
+// or 'disabled' (MCF_DISABLE_TOKEN_ENCRYPTION=1 escape hatch).
+const tokenVault = createTokenVault({ safeStorage, logger: message => console.warn('[token-vault] ' + message) });
+let tokenProtection = 'unknown';
+let cacheFactorySupported = null;
+let tokenWarningRecorded = false;
+
+function warnTokenProtection(detail) {
+  if (tokenWarningRecorded) return;
+  tokenWarningRecorded = true;
+  recordEvent({ type: 'app-error', level: 'warning', title: 'Microsoft tokens are not stored encrypted', detail });
+}
+
+async function prepareAuthCache(directory) {
+  if (process.env.MCF_DISABLE_TOKEN_ENCRYPTION === '1') {
+    tokenProtection = 'disabled';
+    warnTokenProtection('Token encryption was disabled by MCF_DISABLE_TOKEN_ENCRYPTION.');
+    return directory;
+  }
+  if (!tokenVault.isAvailable()) {
+    tokenProtection = 'memory-only';
+    warnTokenProtection('Windows secure storage is unavailable, so tokens are kept in memory only and you must sign in again after restarting.');
+    return tokenVault.createCacheFactory(directory);
+  }
+  if (cacheFactorySupported === null) cacheFactorySupported = probeCacheFactorySupport();
+  if (!cacheFactorySupported) {
+    tokenProtection = 'plaintext-fallback';
+    warnTokenProtection('The installed Minecraft authentication library does not support an encrypted cache; tokens use the legacy plaintext cache.');
+    return directory;
+  }
+  await tokenVault.migrateLegacyCache(directory);
+  tokenProtection = 'encrypted';
+  return tokenVault.createCacheFactory(directory);
+}
+
 function authCacheDir(accountId) {
   return resolveAuthCacheDirectory(app.getPath('userData'), accountId);
 }
@@ -684,6 +723,10 @@ async function startBotInternal(accountId, isCancelled) {
     setAccountStatus(accountId, 'error', detail);
     throw new Error(detail);
   }
+  const profilesFolder = await prepareAuthCache(authDirectory);
+  sessionLifecycle.assertCanStart();
+  if (isCancelled()) throw new Error('Bot startup was cancelled.');
+  if (sessions.has(accountId)) return { started: true, alreadyRunning: true };
   setAccountStatus(accountId, 'connecting', 'Starting Microsoft device-code authentication');
 
   let bot;
@@ -693,7 +736,7 @@ async function startBotInternal(accountId, isCancelled) {
       port: account.port,
       username: account.id,
       auth: 'microsoft',
-      profilesFolder: authDirectory,
+      profilesFolder,
       version: account.version,
       onMsaCode: data => {
         const activeSession = sessions.get(accountId);
@@ -943,7 +986,7 @@ function registerIpc() {
     clipboard.writeText(text);
     return true;
   });
-  handleIpc('app:info', () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged }));
+  handleIpc('app:info', () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged, tokenProtection: tokenProtection !== 'unknown' ? tokenProtection : (process.env.MCF_DISABLE_TOKEN_ENCRYPTION === '1' ? 'disabled' : tokenVault.isAvailable() ? 'encrypted' : 'memory-only') }));
 }
 
 function createWindow() {

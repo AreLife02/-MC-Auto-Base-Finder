@@ -105,7 +105,7 @@ declare global {
       openMicrosoftLink: () => Promise<void>;
       copyText: (value: string) => Promise<boolean>;
       onBotEvent: (callback: (event: BotEvent) => void) => () => void;
-      getAppInfo: () => Promise<{ version: string; platform: string; packaged: boolean }>;
+      getAppInfo: () => Promise<{ version: string; platform: string; packaged: boolean; tokenProtection: 'unknown' | 'encrypted' | 'memory-only' | 'plaintext-fallback' | 'disabled' }>;
     };
   }
 }
