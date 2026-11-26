@@ -70,6 +70,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Multiple bot sessions in one application
 - [x] Enforce a hard ceiling of 30 active sessions in the main process; the Bot Manager displays active/remaining capacity and prevents starts at the ceiling (this is not a hardware performance guarantee)
 - [x] Add unit coverage for session-capacity boundary and invalid-count handling
+- [x] Add controlled group startup: at most 3 queued profiles, one connection at a time, wait for each bot to reach online, pause on error/timeout, and allow cancelling queued starts
 - [x] Shared in-process active-cell reservations
 - [x] Reservation renewal and 60-second expiry
 - [x] Share completed cells between active bot sessions
