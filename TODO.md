@@ -151,3 +151,9 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - Discovery remains strictly limited to the client-loaded world; the new radius check is defensive validation, not a mechanism for loading or requesting chunks.
 - Region scores remain heuristic leads, not proof of a player base. Fixed grid cells were replaced with deterministic horizontal spatial clustering: nearby targets can cross the former 48-block boundary, while a 96-block maximum cluster span prevents long transitive chains from becoming one unbounded candidate. Dedicated boundary, separation, dimension/server isolation, and bounded-chain regression fixtures were added; CI execution is still pending.
 - RTP confirmation still depends on server-specific commands and a meaningful coordinate/dimension change. The loop does not issue a second RTP until the previous hop, load wait, and discovery scan have settled.
+
+## Verification tooling
+- [x] `npm run verify` / `verify -- --dist` local verification script and `docs/VERIFICATION.md` (free alternatives to hosted CI)
+- [x] `check:electron` syntax-checks every main-process module; installer excludes test files; explicit Vitest config
+- [ ] Run `npm run verify -- --dist` on a machine with registry access (not possible in the development sandbox) and record the result
+- [ ] Optionally type-check main-process JavaScript (`checkJs`) — not enabled because it could not be validated without installed dependencies

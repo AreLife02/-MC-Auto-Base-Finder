@@ -59,6 +59,10 @@ npm run build
 npm run dev
 ```
 
+### Verify without GitHub Actions minutes
+
+`npm run verify` (or `npm run verify -- --dist`) runs install, type-check, tests, renderer build and optionally the installer locally and writes `verify-report.txt`. See `docs/VERIFICATION.md` for the free alternatives (including a manual self-hosted-runner workflow) and what they cannot prove.
+
 ### Build a Windows installer without GitHub Actions
 
 GitHub Actions is optional for local packaging. On a Windows 10/11 x64 computer:

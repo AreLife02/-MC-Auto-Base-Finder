@@ -16,7 +16,8 @@
     "test": "vitest run",
     "dist:win": "npm run build && electron-builder --win nsis --publish never",
     "dist:dir": "npm run build && electron-builder --dir --publish never",
-    "check:electron": "node --check electron/main.cjs && node --check electron/preload.cjs"
+    "check:electron": "node scripts/check-electron.mjs",
+    "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
     "mineflayer": "^4.37.1",
@@ -46,7 +47,8 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
-      "package.json"
+      "package.json",
+      "!electron/**/*.test.mjs"
     ],
     "win": {
       "target": [
