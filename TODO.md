@@ -16,7 +16,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Local persistence for account profiles
 - [x] Serialized account-profile updates with atomic writes and valid-backup recovery
 - [x] Account-profile store exposes a flush barrier and is included in graceful shutdown
-- [~] CI dependency installation, typecheck, automated tests, renderer build, and Windows NSIS packaging (local validation passes 158 tests, typecheck, renderer build, and x64 NSIS packaging; recent GitHub Actions attempts failed before runner steps were assigned)
+- [~] CI dependency installation, typecheck, automated tests, renderer build, and Windows NSIS packaging (local validation passes 158 tests, typecheck, renderer build, and x64 NSIS packaging; recent GitHub Actions attempts failed before runner steps (the job annotation reads: "recent account payments have failed or your spending limit needs to be increased" — the repository is private, so this is an account billing/spending-limit setting, not a code or runner-label problem; fix it under GitHub Settings → Billing and plans, then re-run the workflow) were assigned)
 - [ ] Install and verify the Windows installer on a clean Windows 11 environment
 - [ ] Configure a production code-signing certificate and sign the Windows installer before public distribution
 - [x] Add a branded Windows `.ico` and configure it for the installer, executable, and uninstaller.
@@ -59,6 +59,8 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] Opt-in exploration control
 - [x] A* route planning over loaded blocks only
 - [x] Safe footing, body clearance, known hazard, fluid, and unloaded-block checks
+- [x] Player-trap and portal avoidance: pressure plates, tripwires, sculk sensors/shriekers, cobwebs, nether/end portals are never stood on or walked through
+- [x] A* uses a binary heap and a consistent heuristic, and all candidate searches for one planning step share a node budget (limits main-process stalls when a bot is walled in)
 - [x] Transition validation and live recheck before movement controls
 - [x] Configurable bounded radius and safe stop conditions
 - [x] Stuck detection and route recalculation
