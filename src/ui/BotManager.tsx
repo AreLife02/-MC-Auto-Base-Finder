@@ -55,7 +55,7 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusyId(''); }
   }
-  function waitForOnline(accountId: string, timeoutMs = 120000): Promise<void> {
+  function waitForOnline(accountId: string, timeoutMs = 300000): Promise<void> {
     return new Promise((resolve, reject) => {
       let settled = false;
       let timeout: ReturnType<typeof setTimeout>;
