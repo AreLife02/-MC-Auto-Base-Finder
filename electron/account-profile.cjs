@@ -5,6 +5,7 @@ function toPublicAccount(account, status) {
   const { discordWebhookEncrypted, ...safeAccount } = account;
   return {
     ...safeAccount,
+    authType: safeAccount.authType === 'offline' ? 'offline' : 'microsoft',
     discordWebhookConfigured: Boolean(discordWebhookEncrypted),
     ...(status ? { status } : {})
   };

@@ -13,6 +13,8 @@ function normalizeAccounts(accounts) {
         typeof account.host !== 'string' || !account.host.trim() || account.host.length > 253 || /[\s/]/.test(account.host) ||
         !Number.isInteger(account.port) || account.port < 1 || account.port > 65535 ||
         typeof account.version !== 'string' || !account.version.trim() || account.version.length > 24) continue;
+      if (account.authType !== undefined && account.authType !== 'microsoft' && account.authType !== 'offline') continue;
+      if (account.authType === 'offline' && !(typeof account.username === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(account.username))) continue;
       valid.push({ ...account });
     } catch {
       // Ignore malformed records while retaining other recoverable profiles.

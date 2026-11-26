@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import BotManager from './BotManager';
 import Discovery from './Discovery';
-import { validateAccountInput } from '../lib/validation';
+import { validateAccountInput, parseOfflineUsernames, MAX_OFFLINE_BATCH } from '../lib/validation';
 
 function serverIdentity(host: string, port: number): string {
   return host.trim().toLocaleLowerCase().replace(/\.$/, '') + ':' + port;
@@ -27,7 +27,8 @@ function App() {
   const [showAdd, setShowAdd] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [form, setForm] = useState({ name: '', host: '', port: '25565', version: '1.21.11' });
+  const emptyForm = { authType: 'offline' as 'microsoft' | 'offline', name: '', usernames: '', host: '', port: '25565', version: '1.21.11' };
+  const [form, setForm] = useState(emptyForm);
 
   const refresh = useCallback(async () => {
     if (!window.mcFinder) return;
@@ -45,16 +46,40 @@ function App() {
   const onlineCount = useMemo(() => accounts.filter(a => a.status === 'online').length, [accounts]);
   async function addAccount(event: FormEvent) {
     event.preventDefault();
-    const validationError = validateAccountInput({ name: form.name, host: form.host, port: Number(form.port), version: form.version });
-    if (validationError) { setError(validationError); return; }
+    const server = { host: form.host, port: Number(form.port), version: form.version };
+    if (form.authType === 'microsoft') {
+      const validationError = validateAccountInput({ name: form.name, ...server, authType: 'microsoft' });
+      if (validationError) { setError(validationError); return; }
+      setBusy(true); setError('');
+      try {
+        await window.mcFinder.addAccount({ name: form.name, ...server, authType: 'microsoft' });
+        await refresh();
+        setForm(emptyForm);
+        setShowAdd(false);
+      } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+      finally { setBusy(false); }
+      return;
+    }
+    // Offline: one or many player names, one profile per name (no Microsoft involved).
+    const names = parseOfflineUsernames(form.usernames);
+    if (!names.length) { setError('Enter at least one player name.'); return; }
+    if (names.length > MAX_OFFLINE_BATCH) { setError('Add at most ' + MAX_OFFLINE_BATCH + ' player names at once.'); return; }
+    for (const username of names) {
+      const validationError = validateAccountInput({ name: '', ...server, authType: 'offline', username });
+      if (validationError) { setError(username + ': ' + validationError); return; }
+    }
     setBusy(true); setError('');
-    try {
-      await window.mcFinder.addAccount({ name: form.name, host: form.host, port: Number(form.port), version: form.version });
-      await refresh();
-      setForm({ name: '', host: '', port: '25565', version: '1.21.11' });
-      setShowAdd(false);
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-    finally { setBusy(false); }
+    const failures: string[] = [];
+    let added = 0;
+    for (const username of names) {
+      try { await window.mcFinder.addAccount({ name: names.length === 1 ? form.name : '', ...server, authType: 'offline', username }); added += 1; }
+      catch (e) { failures.push(username + ': ' + (e instanceof Error ? e.message : String(e))); }
+    }
+    await refresh().catch(() => undefined);
+    setBusy(false);
+    if (failures.length) { setError(added + ' added, ' + failures.length + ' failed. ' + failures.join(' | ')); return; }
+    setForm(emptyForm);
+    setShowAdd(false);
   }
   async function removeAccount(id: string) {
     if (!window.confirm('Remove this saved account profile?')) return;
@@ -86,9 +111,9 @@ function App() {
           {error && <div className="error-banner">{error}</div>}
           <div className="panel"><div className="panel-head"><div><h3>Saved profiles</h3><p>{accounts.length} profile{accounts.length === 1 ? '' : 's'} stored locally</p></div><span className="subtle-tag">LOCAL STORAGE</span></div>
             {accounts.length === 0 ? <div className="empty-state"><div className="empty-icon">◎</div><h3>No accounts yet</h3><p>Add a server profile to prepare your first connection.</p><button className="secondary-button" onClick={() => setShowAdd(true)}>Add first account</button></div> :
-              <div className="account-list">{accounts.map(a => <div className="account-row" key={a.id}><div className="account-avatar">{a.name.slice(0,1).toUpperCase()}</div><div className="account-main"><strong>{a.name}</strong><small>{a.host}:{a.port} · Java {a.version}</small></div><span className={'status ' + a.status}>● {a.status === 'online' ? 'Connected' : a.status === 'connecting' ? 'Connecting' : a.status === 'recovering' ? 'Recovering' : a.status === 'error' ? 'Error' : 'Offline'}</span><button className="text-button danger" onClick={() => removeAccount(a.id)}>Remove</button></div>)}</div>}
+              <div className="account-list">{accounts.map(a => <div className="account-row" key={a.id}><div className="account-avatar">{a.name.slice(0,1).toUpperCase()}</div><div className="account-main"><strong>{a.name}</strong><small>{a.host}:{a.port} · Java {a.version}{a.authType === 'offline' ? ' · player ' + a.username : ''}</small></div><span className={'auth-badge ' + a.authType}>{a.authType === 'offline' ? 'OFFLINE' : 'MICROSOFT'}</span><span className={'status ' + a.status}>● {a.status === 'online' ? 'Connected' : a.status === 'connecting' ? 'Connecting' : a.status === 'recovering' ? 'Recovering' : a.status === 'error' ? 'Error' : 'Offline'}</span><button className="text-button danger" onClick={() => removeAccount(a.id)}>Remove</button></div>)}</div>}
           </div>
-          <div className="notice"><strong>Multi-session bot management is available.</strong> Open Bot Manager to sign in with Microsoft device code, connect multiple independent profiles, and use per-bot chat. Discovery is available for client-loaded blocks where server rules permit it.</div>
+          <div className="notice"><strong>Multi-session bot management is available.</strong> Offline accounts need only a player name (the server must run in offline mode); Microsoft accounts use device-code sign-in. Open Bot Manager to connect multiple independent profiles and use per-bot chat. Discovery is available for client-loaded blocks where server rules permit it.</div>
         </section> :
         page === 'Bot Manager' ? <BotManager accounts={accounts} onRefresh={refresh} onGoAccounts={() => setPage('Accounts')} /> :
         page === 'Discovery' ? <Discovery accounts={accounts} /> :
@@ -101,10 +126,12 @@ function App() {
       <footer className="statusbar"><span><i /> ALL SYSTEMS IDLE</span><span>{appInfo ? `APP v${appInfo.version} · ${appInfo.platform.toUpperCase()}` : 'DESKTOP PREVIEW'} <b>·</b> MINECRAFT JAVA 1.21.11 TARGET</span>{appInfo ? <span title="How Microsoft sign-in tokens are stored on this computer">TOKENS: {appInfo.tokenProtection === 'encrypted' ? 'ENCRYPTED (WINDOWS DPAPI)' : appInfo.tokenProtection === 'memory-only' ? 'MEMORY ONLY' : 'NOT ENCRYPTED'}</span> : null}</footer>
     </main>
     {showAdd && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowAdd(false); }}><form className="modal" onSubmit={addAccount}><div className="modal-head"><div><div className="eyebrow">NEW PROFILE</div><h2>Add account</h2></div><button type="button" className="close-button" onClick={() => setShowAdd(false)}>×</button></div>
-      <label>Profile name<input required maxLength={40} placeholder="My survival account" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
+      <div className="type-switch" role="tablist"><button type="button" className={form.authType === 'offline' ? 'active' : ''} onClick={() => setForm({ ...form, authType: 'offline' })}>Offline (player name)</button><button type="button" className={form.authType === 'microsoft' ? 'active' : ''} onClick={() => setForm({ ...form, authType: 'microsoft' })}>Microsoft</button></div>
+      {form.authType === 'offline' ? <label>Player name(s)<textarea required rows={2} placeholder="Scout_1, Scout_2, Scout_3" value={form.usernames} onChange={e => setForm({ ...form, usernames: e.target.value })} /></label> :
+        <label>Profile name<input required maxLength={40} placeholder="My survival account" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>}
       <label>Server address<input required placeholder="play.example.net" value={form.host} onChange={e => setForm({ ...form, host: e.target.value })} /></label>
       <div className="form-grid"><label>Port<input required type="number" min="1" max="65535" value={form.port} onChange={e => setForm({ ...form, port: e.target.value })} /></label><label>Java version<input required value={form.version} onChange={e => setForm({ ...form, version: e.target.value })} /></label></div>
-      <p className="form-note">This saves connection details only. No password or Microsoft token is requested or stored here.</p>
+      <p className="form-note">{form.authType === 'offline' ? 'Offline accounts need no Microsoft sign-in or token. Separate several names with commas or new lines to create one profile each. They only work on servers with online-mode=false, and a name must be 3–16 letters, numbers or underscores.' : 'This saves connection details only. No password or Microsoft token is requested or stored here; sign-in happens later with a device code.'}</p>
       {error && <div className="error-banner">{error}</div>}
       <div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setShowAdd(false)}>Cancel</button><button className="primary-button" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div>
     </form></div>}

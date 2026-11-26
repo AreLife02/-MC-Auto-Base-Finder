@@ -71,3 +71,12 @@
 .panel label{display:block;color:#a9b4c2;font-size:10px;margin:14px 0}.panel input,.panel select{display:block;width:100%;height:39px;margin-top:7px;border:1px solid #35414d;border-radius:6px;background:#0d131b;color:#e7edf4;padding:0 11px;outline:none;font-size:11px}.panel input:focus,.panel select:focus{border-color:#9bcf69}.activity-dot.red{background:#ee8178}.activity-dot.amber{background:#e5bb68}.panel .modal-actions{margin-top:17px}
 
 .status.recovering,.bot-state.recovering,.connection-badge.recovering{color:#e5bb68}
+.type-switch{display:flex;gap:6px;margin:4px 0 12px}
+.type-switch button{flex:1;padding:8px 10px;border:1px solid var(--line,#2a3140);background:transparent;color:inherit;border-radius:8px;cursor:pointer;font:inherit}
+.type-switch button.active{background:rgba(80,200,140,.16);border-color:rgba(80,200,140,.6)}
+.type-switch.small{margin:8px 12px}
+.type-switch.small button{padding:4px 8px;font-size:12px}
+.auth-badge{display:inline-block;margin-left:8px;padding:1px 6px;border-radius:5px;font-size:10px;letter-spacing:.06em;font-weight:600;vertical-align:middle}
+.auth-badge.offline{background:rgba(80,200,140,.16);color:#6fdca8}
+.auth-badge.microsoft{background:rgba(90,150,255,.16);color:#8ab4ff}
+.modal textarea{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:transparent;border:1px solid var(--line,#2a3140);border-radius:8px;padding:8px;resize:vertical}

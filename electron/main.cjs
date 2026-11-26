@@ -13,6 +13,7 @@ const { createExplorationStore } = require('./exploration-store.cjs');
 const { createExplorationCoordinator } = require('./exploration-coordinator.cjs');
 const { createTokenVault, probeCacheFactorySupport } = require('./token-vault.cjs');
 const { createAccountStore } = require('./account-store.cjs');
+const { accountAuthType, parseNewAccountInput, hasDuplicateOfflineAccount, buildBotOptions, explainConnectionFailure } = require('./account-auth.cjs');
 const { waitForBotEnd, shutdownSessions, canPublishStoppedStatus } = require('./session-shutdown.cjs');
 const { canHandleSessionEvent } = require('./session-event-guard.cjs');
 const { createSessionLifecycle } = require('./session-lifecycle.cjs');
@@ -713,8 +714,10 @@ async function startBotInternal(accountId, isCancelled) {
   if (!account) throw new Error('Saved account profile was not found.');
   if (sessions.has(accountId)) return { started: true, alreadyRunning: true };
 
-  const authDirectory = authCacheDir(accountId);
-  await fs.mkdir(authDirectory, { recursive: true });
+  const offlineAccount = accountAuthType(account) === 'offline';
+  // Offline accounts have no tokens, so they never touch the auth cache directory.
+  const authDirectory = offlineAccount ? null : authCacheDir(accountId);
+  if (authDirectory) await fs.mkdir(authDirectory, { recursive: true });
   sessionLifecycle.assertCanStart();
   if (isCancelled()) throw new Error('Bot startup was cancelled.');
   if (sessions.has(accountId)) return { started: true, alreadyRunning: true };
@@ -723,21 +726,16 @@ async function startBotInternal(accountId, isCancelled) {
     setAccountStatus(accountId, 'error', detail);
     throw new Error(detail);
   }
-  const profilesFolder = await prepareAuthCache(authDirectory);
+  const profilesFolder = offlineAccount ? null : await prepareAuthCache(authDirectory);
   sessionLifecycle.assertCanStart();
   if (isCancelled()) throw new Error('Bot startup was cancelled.');
   if (sessions.has(accountId)) return { started: true, alreadyRunning: true };
-  setAccountStatus(accountId, 'connecting', 'Starting Microsoft device-code authentication');
+  setAccountStatus(accountId, 'connecting', offlineAccount ? 'Connecting with offline player name ' + account.username : 'Starting Microsoft device-code authentication');
 
   let bot;
   try {
-    bot = mineflayer.createBot({
-      host: account.host,
-      port: account.port,
-      username: account.id,
-      auth: 'microsoft',
+    bot = mineflayer.createBot(buildBotOptions(account, {
       profilesFolder,
-      version: account.version,
       onMsaCode: data => {
         const activeSession = sessions.get(accountId);
         if (activeSession?.bot !== bot || !canHandleSessionEvent(sessions, accountId, activeSession)) return;
@@ -747,7 +745,7 @@ async function startBotInternal(accountId, isCancelled) {
           expiresIn: data.expires_in
         });
       }
-    });
+    }));
   } catch (error) {
     setAccountStatus(accountId, 'error', error.message || String(error));
     throw error;
@@ -811,7 +809,7 @@ async function startBotInternal(accountId, isCancelled) {
     cancelRtpDiscovery(accountId);
     stopDiscovery(accountId, 'Server kicked this bot; discovery stopped');
     stopExploration(accountId, 'Server kicked this bot; movement stopped');
-    setAccountStatus(accountId, 'error', typeof reason === 'string' ? reason : JSON.stringify(reason));
+    setAccountStatus(accountId, 'error', explainConnectionFailure(account, typeof reason === 'string' ? reason : JSON.stringify(reason)));
   });
   bot.on('error', error => {
     if (!isCurrentSession()) return;
@@ -820,7 +818,7 @@ async function startBotInternal(accountId, isCancelled) {
     cancelRtpDiscovery(accountId);
     stopDiscovery(accountId, 'Bot connection error; discovery stopped');
     stopExploration(accountId, 'Bot connection error; movement stopped');
-    setAccountStatus(accountId, 'error', error.message || String(error));
+    setAccountStatus(accountId, 'error', explainConnectionFailure(account, error.message || String(error)));
   });
   bot.on('end', () => {
     if (!isCurrentSession()) return;
@@ -889,17 +887,13 @@ function registerIpc() {
     return accounts.map(account => toPublicAccount(account, accountStatuses.get(account.id) || 'offline'));
   });
   handleIpc('accounts:add', async (_event, input) => {
-    const name = String(input?.name || '').trim();
-    const host = String(input?.host || '').trim();
-    const port = Number(input?.port ?? 25565);
-    const version = String(input?.version || '1.21.11').trim();
-    if (!version || version.length > 24) throw new Error('Enter a valid Minecraft version.');
-    if (!name || name.length > 40) throw new Error('Account label must be 1–40 characters.');
-    if (!host || host.length > 253 || /[\s/]/.test(host)) throw new Error('Enter a valid server host name or IP.');
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Port must be between 1 and 65535.');
-    const account = { id: crypto.randomUUID(), name, host, port, version, rtpCommand: '', status: 'offline', createdAt: new Date().toISOString() };
-    await accountStore.update(accounts => [...accounts, account]);
-    return account;
+    const fields = parseNewAccountInput(input);
+    const account = { id: crypto.randomUUID(), ...fields, rtpCommand: '', status: 'offline', createdAt: new Date().toISOString() };
+    await accountStore.update(accounts => {
+      if (hasDuplicateOfflineAccount(accounts, account)) throw new Error('An offline account named ' + account.username + ' already exists for this server.');
+      return [...accounts, account];
+    });
+    return toPublicAccount(account, 'offline');
   });
   handleIpc('accounts:set-rtp-command', async (_event, id, rawCommand) => {
     const accountId = String(id || '');

@@ -23,6 +23,7 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 
 ## Phase 2 — Account and bot management
 - [~] Multiple saved profiles and independent Mineflayer session lifecycle
+- [~] Offline (username-only) accounts: add/bulk-add, type badges and filter in Bot Manager, per-type group start, duplicate-name guard per server, no Microsoft code path or token cache for offline profiles; unit/integration-tested with fake mineflayer only — real offline server connection, `auth: 'offline'` with installed minecraft-protocol, connection-throttle spacing and 10–30 bot load unverified
 - [~] Microsoft device-code authentication with per-profile token cache encrypted via safeStorage/DPAPI, with automatic migration of legacy plaintext caches (unit-tested with a fake safeStorage; real DPAPI and real sign-in unverified; `npm test` includes a probe against the installed prismarine-auth)
 - [~] Per-account chat and command input
 - [x] Bounded reconnect policy with exponential backoff (maximum five attempts; server kicks pause retries)

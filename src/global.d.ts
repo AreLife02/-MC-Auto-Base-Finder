@@ -7,6 +7,8 @@ declare global {
     host: string;
     port: number;
     version: string;
+    authType: 'microsoft' | 'offline';
+    username?: string;
     rtpCommand?: string;
     discordWebhookConfigured?: boolean;
     status: 'offline' | 'connecting' | 'online' | 'recovering' | 'error';
@@ -81,7 +83,7 @@ declare global {
   interface Window {
     mcFinder: {
       listAccounts: () => Promise<AccountProfile[]>;
-      addAccount: (input: { name: string; host: string; port: number; version: string }) => Promise<AccountProfile>;
+      addAccount: (input: { name: string; host: string; port: number; version: string; authType?: 'microsoft' | 'offline'; username?: string }) => Promise<AccountProfile>;
       removeAccount: (id: string) => Promise<boolean>;
       setRtpCommand: (id: string, command: string) => Promise<AccountProfile>;
       setDiscordWebhook: (id: string, webhook: string) => Promise<{ accountId: string; configured: boolean }>;
