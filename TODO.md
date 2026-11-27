@@ -158,3 +158,20 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [x] `check:electron` syntax-checks every main-process module; installer excludes test files; explicit Vitest config
 - [ ] Run `npm run verify -- --dist` on a machine with registry access (not possible in the development sandbox) and record the result
 - [ ] Optionally type-check main-process JavaScript (`checkJs`) — not enabled because it could not be validated without installed dependencies
+
+
+## Phase 4 — first character automation integration — 2026-11-27
+
+- [x] Add a per-session automation runtime owned by the matching bot session; timers are stopped on death, disconnect, kick, error, and manual stop.
+- [x] Detect common English/Turkish login and registration prompts and send the configured character command using the encrypted server password; duplicate prompts are rate-limited and the password is redacted from chat history and omitted from event details.
+- [x] Pause automation and notify when a verification/CAPTCHA prompt is detected; no verification is solved or bypassed.
+- [x] Execute an explicitly configured command-mode server transfer once after spawn; GUI/menu selection remains inactive.
+- [x] Run configured AFK commands at the per-character interval, use supported inventory food below the hunger threshold, and provide an arm-swing-only clicker that does not break blocks or use items.
+- [x] Apply per-character automatic reconnect enablement, delay, and retry limit.
+- [x] Add isolated runtime tests for command validation, login deduplication, verification pause, auto-eating, clicker shutdown, and command transfer.
+- [ ] Execute the new tests, full Vitest suite, typecheck, renderer build, and Windows NSIS packaging on the updated branch head.
+- [ ] Complete private-message, low-health, nearby-player, and offline-duration notification rules.
+- [ ] Add safe physical movement-based anti-AFK only after server permission and movement safety behavior are explicitly defined; current AFK support is command-based.
+- [ ] Verify Mineflayer eating, prompt matching, transfer commands, and reconnect behavior against an explicitly permitted Minecraft 1.21.11 test server.
+
+The new runtime tests have been committed but have not been executed in this editing environment. GitHub Actions run 46056558235 on the updated branch commit failed before runner assignment: the Ubuntu job had an empty steps array and the Windows packaging job was skipped. This is an infrastructure/billing allocation failure, not a test result. No live server test or new installer build is claimed.

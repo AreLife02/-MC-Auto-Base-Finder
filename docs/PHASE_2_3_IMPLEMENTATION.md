@@ -48,3 +48,10 @@ This editing session has GitHub repository access but no access to the user's Wi
 - `npm run dist:win`
 
 Run these locally on Windows 11 before using the new build. No paid service or GitHub runner was used.
+
+
+## Phase 4 automation status — 2026-11-27
+
+The initial automation runtime is now connected to each Mineflayer session. Automatic login/register prompt matching can send the configured command with the encrypted per-character server password; duplicate prompts are rate-limited and secrets are not written to event details or chat history. Command-mode server transfer runs once after spawn when explicitly configured. Configured AFK commands, low-hunger food consumption, and an arm-swing-only clicker run only while the bot is spawned. Per-character reconnect enablement, delay, and retry limit are applied. Verification/CAPTCHA prompts pause automation and create a warning; they are never automated.
+
+Still incomplete: physical movement-based anti-AFK, low-health/private-message/nearby-player/offline-duration notification rules, GUI transfer, and AI chat. The clicker only swings the arm; it does not simulate block-breaking or item-use clicks. AFK currently means scheduled configured commands, not movement. The new runtime tests are committed but have not been executed here. No live server acceptance test is claimed.
