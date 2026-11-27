@@ -47,6 +47,7 @@ const accountPhases = new Map();
 const chatHistory = new Map();
 const reconnectAttempts = new Map();
 const reconnectTimers = new Map();
+const offlineNotificationTimers = new Map();
 const discoveryTimers = new Map();
 const discoveryGeneration = new Map();
 const discoveryBusy = new Set();
@@ -683,6 +684,29 @@ function pushChat(accountId, direction, message) {
   emitBotEvent(accountId, 'chat', entry);
 }
 
+function clearOfflineNotification(accountId) {
+  const timer = offlineNotificationTimers.get(accountId);
+  if (timer) clearTimeout(timer);
+  offlineNotificationTimers.delete(accountId);
+}
+
+async function scheduleOfflineNotification(accountId) {
+  clearOfflineNotification(accountId);
+  let enabled = false;
+  try { enabled = (await profileSettingsStore.get(accountId)).notifications.offlineAfter60Seconds; } catch {}
+  if (!enabled || sessions.has(accountId)) return;
+  const timer = setTimeout(() => {
+    offlineNotificationTimers.delete(accountId);
+    if (sessions.has(accountId)) return;
+    const status = accountStatuses.get(accountId);
+    if (status === 'offline' || status === 'connecting' || status === 'error') {
+      recordEvent({ type: 'automation', level: 'warning', accountId, title: 'Character offline for 60 seconds', detail: 'This character has not reconnected within 60 seconds.' });
+    }
+  }, 60000);
+  if (typeof timer.unref === 'function') timer.unref();
+  offlineNotificationTimers.set(accountId, timer);
+}
+
 function clearReconnect(accountId, resetAttempts = false) {
   const timer = reconnectTimers.get(accountId);
   if (timer) clearTimeout(timer);
@@ -729,6 +753,7 @@ function startBot(accountId) {
 async function startBotInternal(accountId, isCancelled) {
   sessionLifecycle.assertCanStart();
   clearReconnect(accountId);
+  clearOfflineNotification(accountId);
   const accounts = await readAccounts();
   sessionLifecycle.assertCanStart();
   if (isCancelled()) throw new Error('Bot startup was cancelled.');
@@ -779,6 +804,11 @@ async function startBotInternal(accountId, isCancelled) {
     settings: characterSettings,
     getPassword: () => profileSecretStore.get(accountId),
     notify: (type, detail, level = 'info') => recordEvent({ type: 'automation', level, accountId, title: type, detail }),
+    onNearbyPlayer: username => {
+      if (characterSettings.notifications?.stopWhenPlayerNearby) {
+        stopExploration(accountId, 'Nearby player detected: ' + username);
+      }
+    },
     onAuthCommand: command => {
       // Never forward the command or its password to logs, events, or renderer history.
       try { bot.chat(command); pushChat(accountId, 'outgoing', command); } catch { /* session may be closing */ }
@@ -800,6 +830,7 @@ async function startBotInternal(accountId, isCancelled) {
   bot.on('spawn', () => {
     if (!canHandleEvent()) return;
     clearReconnect(accountId, true);
+    clearOfflineNotification(accountId);
     session.status = 'online';
     setAccountStatus(accountId, 'online', 'Connected and spawned');
     automation.start();
@@ -879,15 +910,18 @@ async function startBotInternal(accountId, isCancelled) {
     stopExploration(accountId, 'Bot disconnected; exploration paused');
     sessions.delete(accountId);
     if (session.stopRequested) {
+      clearOfflineNotification(accountId);
       setAccountStatus(accountId, 'offline', 'Stopped by user');
       return;
     }
     if (session.kicked) {
+      clearOfflineNotification(accountId);
       setAccountStatus(accountId, 'error', 'The server disconnected this bot. Automatic reconnect is paused.');
       reconnectAttempts.delete(accountId);
       return;
     }
     scheduleReconnect(accountId);
+    scheduleOfflineNotification(accountId).catch(() => {});
   });
   return { started: true, alreadyRunning: false };
 }
@@ -898,6 +932,7 @@ async function stopBot(accountId) {
   stopExploration(accountId, 'Stopped by user');
   stopDiscovery(accountId, 'Stopped by user');
   clearReconnect(accountId, true);
+  clearOfflineNotification(accountId);
   const session = sessions.get(accountId);
   if (!session) {
     setAccountStatus(accountId, 'offline', 'Not connected');

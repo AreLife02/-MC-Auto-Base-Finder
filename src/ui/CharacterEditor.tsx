@@ -118,7 +118,7 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
       {field('Reconnect delay (seconds)', settings.connection.reconnectDelaySeconds, value => patch('connection', { reconnectDelaySeconds: Number(value) }))}
       {field('Maximum reconnect attempts', settings.connection.maxReconnectAttempts, value => patch('connection', { maxReconnectAttempts: Number(value) }))}
       {toggle('Low-power mode', settings.connection.lowPowerMode, value => patch('connection', { lowPowerMode: value }))}
-      <p className="bot-safety-note editor-wide">Existing reconnect behavior remains unchanged until the new settings are wired into the session lifecycle.</p>
+      <p className="bot-safety-note editor-wide">Reconnect delay, retry limit and enable/disable are applied independently to this character.</p>
     </div>}
     {tab === 'notifications' && <div className="editor-grid">
       {toggle('Notify after 60 seconds offline', settings.notifications.offlineAfter60Seconds, value => patch('notifications', { offlineAfter60Seconds: value }))}
@@ -128,7 +128,7 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
       {toggle('Notify when a player approaches (Java)', settings.notifications.nearbyPlayer, value => patch('notifications', { nearbyPlayer: value }))}
       {toggle('Pause on verification / CAPTCHA', settings.notifications.pauseOnVerification, value => patch('notifications', { pauseOnVerification: value }))}
       {toggle('Stop when a player approaches', settings.notifications.stopWhenPlayerNearby, value => patch('notifications', { stopWhenPlayerNearby: value }))}
-      <p className="bot-safety-note editor-wide">Verification prompts pause this character's automation and create a local warning. Other notification filters will be connected in a later pass.</p>
+      <p className="bot-safety-note editor-wide">Low-health, private-message, nearby-player and 60-second offline alerts are recorded locally. Nearby-player detection uses an 8-block range; enabling the stop option also stops this character's automatic exploration.</p>
     </div>}
     {tab === 'advanced' && <div className="editor-grid">
       {field('Bot group', settings.advanced.group, value => patch('advanced', { group: value }))}

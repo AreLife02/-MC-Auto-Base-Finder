@@ -30,11 +30,43 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
   let commandIndex = 0;
   let busyEating = false;
   let transferSent = false;
+  let lowHealthAlerted = false;
+  const nearbyPlayers = new Set();
+  const playerAlertAt = new Map();
+  const notificationAt = new Map();
   const config = settings || {};
   const login = config.login || {};
   const automation = config.automation || {};
   const commands = Array.isArray(login.extraAfkCommands) ? login.extraAfkCommands.filter(value => typeof value === 'string' && value.trim().startsWith('/') && value.length <= 120) : [];
   const sendAuth = typeof onAuthCommand === 'function' ? onAuthCommand : command => bot.chat(command);
+  const notifications = config.notifications || {};
+  const onNearbyPlayer = typeof arguments[0]?.onNearbyPlayer === 'function' ? arguments[0].onNearbyPlayer : () => {};
+  function notifyLimited(key, title, detail, level = 'warning', cooldownMs = 60000) {
+    const now = Date.now();
+    if (now - (notificationAt.get(key) || 0) < cooldownMs) return;
+    notificationAt.set(key, now);
+    notify(title, detail, level);
+  }
+  function checkNearbyPlayers(now) {
+    if (!notifications.nearbyPlayer || !bot.entity?.position || !bot.players) return;
+    const current = new Set();
+    for (const player of Object.values(bot.players)) {
+      if (!player || !player.username || player.username === bot.username || !player.entity?.position) continue;
+      const distance = bot.entity.position.distanceTo
+        ? bot.entity.position.distanceTo(player.entity.position)
+        : Math.hypot(bot.entity.position.x - player.entity.position.x, bot.entity.position.y - player.entity.position.y, bot.entity.position.z - player.entity.position.z);
+      if (!Number.isFinite(distance) || distance > 8) continue;
+      current.add(player.username);
+      if (!nearbyPlayers.has(player.username)) {
+        notifyLimited('nearby:' + player.username, 'Player nearby', player.username + ' is within 8 blocks.', 'warning', 60000);
+        try { onNearbyPlayer(player.username); } catch {}
+      }
+      playerAlertAt.set(player.username, now);
+    }
+    for (const username of nearbyPlayers) if (!current.has(username)) playerAlertAt.delete(username);
+    nearbyPlayers.clear();
+    for (const username of current) nearbyPlayers.add(username);
+  }
 
   async function handleMessage(rawText) {
     if (disposed || !rawText) return false;
@@ -43,6 +75,9 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
       if (config.notifications?.pauseOnVerification !== false) pause();
       notify('Verification required — automation paused', 'The server requested a verification or CAPTCHA. Complete it manually; the app will not solve it.', 'warning');
       return false;
+    }
+    if (notifications.privateMessage && /(?:whisper|private message|message from|tells you|-> you|fısıldadı|fisildadi|özel mesaj)/i.test(text)) {
+      notifyLimited('private-message', 'Private message received', 'A server chat message appears to be a private message.', 'info', 10000);
     }
     const kind = REGISTER_PATTERN.test(text) ? 'register' : LOGIN_PATTERN.test(text) ? 'login' : '';
     if (!kind || (kind === 'register' ? !login.autoRegister : !login.autoLogin)) return false;
@@ -89,6 +124,14 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
   function tick() {
     if (!active || disposed || !bot.entity) return;
     const now = Date.now();
+    if (notifications.lowHealth && Number.isFinite(bot.health)) {
+      const threshold = Math.max(1, Math.min(20, Number(notifications.lowHealthThreshold) || 6));
+      if (bot.health <= threshold && !lowHealthAlerted) {
+        lowHealthAlerted = true;
+        notifyLimited('low-health', 'Bot health is low', 'Current health: ' + bot.health + ' / 20.', 'warning', 30000);
+      } else if (bot.health > threshold + 2) lowHealthAlerted = false;
+    }
+    checkNearbyPlayers(now);
     if (automation.autoClicker && now - lastClickAt >= 1000) {
       lastClickAt = now;
       try { bot.swingArm('right'); } catch { /* ignore transient bot state */ }
@@ -123,6 +166,7 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
     }
     tickTimer = timers.setInterval(tick, 1000);
     if (typeof tickTimer?.unref === 'function') tickTimer.unref();
+    if (typeof bot.on === 'function') bot.on('health', () => { if (active) tick(); });
     tick();
   }
   function pause() {
