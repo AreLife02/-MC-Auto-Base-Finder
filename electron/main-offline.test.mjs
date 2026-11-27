@@ -13,7 +13,13 @@ import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 const mainPath = require.resolve('./main.cjs');
 const directories = [];
-afterEach(async () => { while (directories.length) await rm(directories.pop(), { recursive: true, force: true }); });
+// On Windows, async file handles from the fake Electron process can briefly keep
+// files in the temp profile open after a test finishes. Retry transient ENOTEMPTY/EPERM.
+afterEach(async () => {
+  while (directories.length) {
+    await rm(directories.pop(), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
 
 async function bootMain({ autoSpawn = true } = {}) {
   const userData = await mkdtemp(join(tmpdir(), 'mc-finder-offline-'));
