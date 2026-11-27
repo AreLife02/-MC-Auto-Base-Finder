@@ -182,6 +182,27 @@ describe('chat before the world spawn (login plugins)', () => {
     expect(await state()).toMatchObject({ status: 'online', phase: 'ready' });
   });
 
+  it('persists per-character settings and encrypted server passwords through scoped IPC', async () => {
+    const { call, userData } = await bootMain();
+    const account = await call('accounts:add', { authType: 'offline', username: 'VaultBot', ...server });
+    const initial = await call('accounts:settings:get', account.id);
+    expect(initial.automation.antiAfk).toBe(false);
+    await call('accounts:settings:set', account.id, { automation: { antiAfk: true }, advanced: { group: 'Test group' } });
+    expect((await call('accounts:settings:get', account.id)).automation.antiAfk).toBe(true);
+    await call('accounts:secret:set', account.id, 'private-server-password');
+    expect(await call('accounts:secret:status', account.id)).toMatchObject({ configured: true, encryptionAvailable: true });
+    const raw = await (await import('node:fs/promises')).readFile(join(userData, 'profile-secrets.json'), 'utf8');
+    expect(raw).not.toContain('private-server-password');
+    const copy = await call('accounts:duplicate', account.id);
+    expect(copy.id).not.toBe(account.id);
+    expect((await call('accounts:settings:get', copy.id)).automation.antiAfk).toBe(true);
+    expect(await call('accounts:secret:status', copy.id)).toMatchObject({ configured: true });
+    await call('accounts:remove', account.id);
+    await expect(call('accounts:settings:get', account.id)).rejects.toThrow('not found');
+    expect((await call('accounts:settings:get', copy.id)).automation.antiAfk).toBe(true);
+    await call('accounts:remove', copy.id);
+  });
+
   it('refuses to send once the bot is offline', async () => {
     const { call, created } = await bootMain();
     const a = await call('accounts:add', { authType: 'offline', username: 'Alpha', ...server });
