@@ -24,16 +24,20 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
   const [clearPassword, setClearPassword] = useState(false);
   const [passwordEncryptionAvailable, setPasswordEncryptionAvailable] = useState(false);
   const [settings, setSettings] = useState<CharacterSettings>(freshSettings);
+  const [settingsLoaded, setSettingsLoaded] = useState(!account);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!account) return;
     let active = true;
-    Promise.all([window.mcFinder.getProfileSettings(account.id), window.mcFinder.getProfileSecretStatus(account.id)])
-      .then(([saved, secret]) => {
+    window.mcFinder.getProfileSettings(account.id)
+      .then(saved => { if (active) setSettings(saved); })
+      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : String(reason)); })
+      .finally(() => { if (active) setSettingsLoaded(true); });
+    window.mcFinder.getProfileSecretStatus(account.id)
+      .then(secret => {
         if (!active) return;
-        setSettings(saved);
         setPasswordConfigured(secret.configured);
         setPasswordEncryptionAvailable(secret.encryptionAvailable);
       }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : String(reason)); });
@@ -132,6 +136,6 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
       <p className="bot-safety-note editor-wide">Character settings are stored separately from accounts.json and can be changed without affecting other profiles.</p>
     </div>}
     {error && <div className="error-banner">{error}</div>}
-    <div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose} disabled={saving}>Cancel</button><button className="primary-button" disabled={saving}>{saving ? 'Saving…' : 'Save character'}</button></div>
+    <div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose} disabled={saving}>Cancel</button><button className="primary-button" disabled={saving || !settingsLoaded}>{saving ? 'Saving…' : !settingsLoaded ? 'Loading…' : 'Save character'}</button></div>
   </form></div>;
 }
