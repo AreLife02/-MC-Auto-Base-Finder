@@ -158,7 +158,10 @@ describe('chat before the world spawn (login plugins)', () => {
     await call('bot:send', a.id, '/login second-secret');
     expect(sent).toEqual([[0, '/login secret'], [0, '/login second-secret']]);
     const history = await call('bot:history', a.id);
-    expect(history.map(entry => entry.direction)).toEqual(['incoming', 'outgoing']);
+    expect(history.map(entry => entry.direction)).toEqual(['incoming', 'outgoing', 'outgoing']);
+    expect(history.map(entry => entry.message)).toEqual(['Please /login <password>', '/login ********', '/login ********']);
+    expect(JSON.stringify(history)).not.toContain('secret');
+    expect(JSON.stringify(history)).not.toContain('second-secret');
     expect(await call('bot:history', b.id)).toEqual([]);
     const entry = (await call('accounts:list')).find(item => item.id === a.id);
     expect(entry.status).toBe('connecting');
