@@ -30,6 +30,7 @@ const { createEventStore } = require('./event-store.cjs');
 const { validateDiscordWebhookUrl, sendDiscordWebhook } = require('./discord-webhook.cjs');
 const { toPublicAccount, resolveAuthCacheDirectory } = require('./account-profile.cjs');
 const { isTrustedIpcSender, isTrustedNavigationUrl, isValidAccountId } = require('./ipc-security.cjs');
+const { createAutomationRuntime } = require('./automation-runtime.cjs');
 
 const isDev = !app.isPackaged;
 let mainWindow;
@@ -766,7 +767,18 @@ async function startBotInternal(accountId, isCancelled) {
     throw error;
   }
 
-  const session = { bot, status: 'connecting', loggedIn: false, stopRequested: false, kicked: false, connectionFailed: false, dead: false, resumeDiscoveryAfterRespawn: false };
+  const characterSettings = await profileSettingsStore.get(accountId);
+  const automation = createAutomationRuntime({
+    bot,
+    settings: characterSettings,
+    getPassword: () => profileSecretStore.get(accountId),
+    notify: (type, detail, level = 'info') => recordEvent({ type: 'automation', level, accountId, title: type, detail }),
+    onAuthCommand: command => {
+      // Never forward the command or its password to logs, events, or renderer history.
+      try { bot.chat(command); pushChat(accountId, 'outgoing', command); } catch { /* session may be closing */ }
+    }
+  });
+  const session = { bot, automation, status: 'connecting', loggedIn: false, stopRequested: false, kicked: false, connectionFailed: false, dead: false, resumeDiscoveryAfterRespawn: false };
   sessions.set(accountId, session);
   const isCurrentSession = () => sessions.get(accountId) === session;
   const canHandleEvent = options => canHandleSessionEvent(sessions, accountId, session, options);
@@ -784,6 +796,7 @@ async function startBotInternal(accountId, isCancelled) {
     clearReconnect(accountId, true);
     session.status = 'online';
     setAccountStatus(accountId, 'online', 'Connected and spawned');
+    automation.start();
     const position = bot.entity && bot.entity.position;
     if (position) emitBotEvent(accountId, 'bot-position', {
       position: { x: position.x, y: position.y, z: position.z },
@@ -793,6 +806,7 @@ async function startBotInternal(accountId, isCancelled) {
   bot.on('death', () => {
     if (!canHandleEvent() || session.dead) return;
     session.dead = true;
+    automation.pause();
     const resumeDiscovery = discoveryTimers.has(accountId);
     cancelRtpDiscovery(accountId);
     stopExploration(accountId, 'Bot died; movement stopped until respawn');
@@ -804,6 +818,7 @@ async function startBotInternal(accountId, isCancelled) {
   bot.on('respawn', () => {
     if (!canHandleEvent({ allowDead: true }) || !session.dead) return;
     session.dead = false;
+    automation.start();
     session.status = 'online';
     setAccountStatus(accountId, 'online', 'Bot respawned successfully.');
     if (session.resumeDiscoveryAfterRespawn) {
@@ -820,6 +835,7 @@ async function startBotInternal(accountId, isCancelled) {
     if (!canHandleEvent()) return;
     const text = message.toString();
     pushChat(accountId, 'incoming', text);
+    automation.handleMessage(text).catch(() => {});
     if (session.status === 'connecting' && looksLikeAuthPrompt(text)) {
       // Mineflayer can deliver the server's first play-state auth prompt before its
       // public "login" event is observed by the UI. Receiving a server chat packet
@@ -831,7 +847,9 @@ async function startBotInternal(accountId, isCancelled) {
   bot.on('kicked', reason => {
     if (!isCurrentSession()) return;
     session.kicked = true;
+    automation.dispose();
     session.connectionFailed = true;
+    automation.dispose();
     session.status = 'error';
     cancelRtpDiscovery(accountId);
     stopDiscovery(accountId, 'Server kicked this bot; discovery stopped');
@@ -850,6 +868,7 @@ async function startBotInternal(accountId, isCancelled) {
   bot.on('end', () => {
     if (!isCurrentSession()) return;
     cancelRtpDiscovery(accountId);
+    session.automation.dispose();
     stopDiscovery(accountId, 'Bot disconnected; discovery paused');
     stopExploration(accountId, 'Bot disconnected; exploration paused');
     sessions.delete(accountId);
@@ -879,6 +898,7 @@ async function stopBot(accountId) {
     return true;
   }
   session.stopRequested = true;
+  session.automation?.dispose();
   sessions.delete(accountId);
   await waitForBotEnd(session.bot, 1500, 'Stopped from MC Auto Base Finder');
   if (canPublishStoppedStatus(accountId, sessions, sessionStartManager)) {

@@ -1,0 +1,130 @@
+'use strict';
+
+const FOOD_NAMES = new Set([
+  'apple','golden_apple','enchanted_golden_apple','bread','baked_potato','potato','carrot',
+  'golden_carrot','beetroot','beetroot_soup','mushroom_stew','rabbit_stew','cooked_beef',
+  'cooked_porkchop','cooked_chicken','cooked_mutton','cooked_rabbit','cooked_cod','cooked_salmon',
+  'pumpkin_pie','cookie','melon_slice','dried_kelp','sweet_berries','glow_berries','honey_bottle'
+]);
+const VERIFY_PATTERN = /captcha|verification|verify\s+(you|yourself)|doğrula|dogrula|güvenlik kodu|guvenlik kodu/i;
+const REGISTER_PATTERN = /register|\/reg\b|kay[ıi]t\s+ol|kay[ıi]t\s+yap/i;
+const LOGIN_PATTERN = /login|log\s*in|\/log(?:in)?\b|\/l\b|giri[sş]\s+yap|[şs]ifre/i;
+
+function renderSecretCommand(template, password) {
+  if (typeof template !== 'string' || !template.trim() || typeof password !== 'string' || !password) return '';
+  if (/[\r\n\0]/.test(template) || template.length > 120 || /[\r\n\0]/.test(password)) return '';
+  const command = template.replace(/\{password\}/gi, password).trim();
+  if (!command.startsWith('/') || command.length > 256 || /[\r\n\0]/.test(command)) return '';
+  return command;
+}
+
+function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}, onAuthCommand, timers = globalThis }) {
+  let active = false;
+  let disposed = false;
+  let tickTimer = null;
+  let sneakTimer = null;
+  let lastAuthAt = 0;
+  let authKind = '';
+  let lastFoodAttempt = 0;
+  let lastClickAt = 0;
+  let commandIndex = 0;
+  let busyEating = false;
+  const config = settings || {};
+  const login = config.login || {};
+  const automation = config.automation || {};
+  const commands = Array.isArray(login.extraAfkCommands) ? login.extraAfkCommands.filter(value => typeof value === 'string' && value.trim().startsWith('/') && value.length <= 120) : [];
+  const sendAuth = typeof onAuthCommand === 'function' ? onAuthCommand : command => bot.chat(command);
+
+  async function handleMessage(rawText) {
+    if (disposed || !rawText) return false;
+    const text = String(rawText).slice(0, 1000);
+    if (VERIFY_PATTERN.test(text)) {
+      if (config.notifications?.pauseOnVerification !== false) pause();
+      notify('Verification required — automation paused', 'The server requested a verification or CAPTCHA. Complete it manually; the app will not solve it.', 'warning');
+      return false;
+    }
+    const kind = REGISTER_PATTERN.test(text) ? 'register' : LOGIN_PATTERN.test(text) ? 'login' : '';
+    if (!kind || (kind === 'register' ? !login.autoRegister : !login.autoLogin)) return false;
+    const now = Date.now();
+    if (authKind === kind && now - lastAuthAt < 30000) return false;
+    if (now - lastAuthAt < 2500) return false;
+    authKind = kind;
+    lastAuthAt = now;
+    try {
+      const password = await getPassword();
+      const template = kind === 'register' ? login.registerCommand : login.loginCommand;
+      const command = renderSecretCommand(template, password);
+      if (!command) {
+        notify('Automatic authentication unavailable', 'No usable encrypted server password or valid command template is configured.', 'warning');
+        return false;
+      }
+      sendAuth(command);
+      notify(kind === 'register' ? 'Automatic registration command sent' : 'Automatic login command sent', 'The configured server command was sent once. The password was not recorded.', 'success');
+      return true;
+    } catch {
+      notify('Automatic authentication failed', 'The encrypted server password could not be read. Check Windows secure storage and the character settings.', 'error');
+      return false;
+    }
+  }
+
+  async function eatIfNeeded(now) {
+    if (!automation.autoEat || busyEating || !bot.entity || !Number.isFinite(bot.food) || bot.food > 14 || now - lastFoodAttempt < 5000) return;
+    const item = bot.inventory?.items?.().find(entry => FOOD_NAMES.has(entry.name));
+    if (!item) {
+      lastFoodAttempt = now;
+      notify('Automatic eating unavailable', 'The bot is hungry but has no supported food in its inventory.', 'warning');
+      return;
+    }
+    lastFoodAttempt = now;
+    busyEating = true;
+    try {
+      await bot.equip(item, 'hand');
+      await bot.consume();
+    } catch {
+      notify('Automatic eating failed', 'The bot could not equip or consume the selected food.', 'warning');
+    } finally { busyEating = false; }
+  }
+
+  function tick() {
+    if (!active || disposed || !bot.entity) return;
+    const now = Date.now();
+    if (automation.autoClicker && now - lastClickAt >= 1000) {
+      lastClickAt = now;
+      try { bot.swingArm('right'); } catch { /* ignore transient bot state */ }
+    }
+    if (automation.antiAfk && commands.length && now - lastAuthAt >= 0) {
+      const interval = Math.max(10, Math.min(600, Number(automation.antiAfkIntervalSeconds) || 45)) * 1000;
+      if (!tick.lastAfkAt || now - tick.lastAfkAt >= interval) {
+        tick.lastAfkAt = now;
+        const command = commands[commandIndex++ % commands.length];
+        try { bot.chat(command); } catch { notify('AFK command failed', 'The configured AFK command could not be sent.', 'warning'); }
+      }
+    }
+    eatIfNeeded(now).catch(() => {});
+  }
+
+  function start() {
+    if (disposed || active) return;
+    active = true;
+    tick.lastAfkAt = 0;
+    tickTimer = timers.setInterval(tick, 1000);
+    if (typeof tickTimer?.unref === 'function') tickTimer.unref();
+    tick();
+  }
+  function pause() {
+    active = false;
+    if (tickTimer) timers.clearInterval(tickTimer);
+    tickTimer = null;
+    if (sneakTimer) timers.clearTimeout(sneakTimer);
+    sneakTimer = null;
+    try { bot.setControlState('sneak', false); } catch {}
+  }
+  function dispose() {
+    if (disposed) return;
+    pause();
+    disposed = true;
+  }
+  return { handleMessage, start, pause, dispose, get active() { return active; } };
+}
+
+module.exports = { createAutomationRuntime, renderSecretCommand, FOOD_NAMES };
