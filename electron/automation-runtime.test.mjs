@@ -147,4 +147,45 @@ describe('per-character bot automation runtime', () => {
     runtime.dispose();
     vi.useRealTimers();
   });
+  it('performs brief random movement only after the configured idle interval and clears controls', () => {
+    vi.useFakeTimers();
+    const bot = fakeBot();
+    bot.entity.position = { x: 0, y: 64, z: 0 };
+    const runtime = createAutomationRuntime({
+      bot,
+      settings: { automation: { movementAntiAfk: true, movementAntiAfkIntervalSeconds: 15, movementAntiAfkDurationMs: 700 } },
+      getPassword: async () => ''
+    });
+    runtime.start();
+    expect(bot.setControlState).not.toHaveBeenCalledWith(expect.any(String), true);
+    vi.advanceTimersByTime(15000);
+    expect(['forward', 'back', 'left', 'right']).toContain(runtime.activeMovement);
+    expect(bot.setControlState).toHaveBeenCalledWith(runtime.activeMovement, true);
+    vi.advanceTimersByTime(700);
+    expect(runtime.activeMovement).toBe('');
+    for (const control of ['forward', 'back', 'left', 'right']) {
+      expect(bot.setControlState).toHaveBeenCalledWith(control, false);
+    }
+    runtime.dispose();
+    vi.useRealTimers();
+  });
+
+  it('does not move while exploration owns movement and stops movement on pause', () => {
+    vi.useFakeTimers();
+    const bot = fakeBot();
+    bot.entity.position = { x: 0, y: 64, z: 0 };
+    const runtime = createAutomationRuntime({
+      bot,
+      settings: { automation: { movementAntiAfk: true, movementAntiAfkIntervalSeconds: 15, movementAntiAfkDurationMs: 700 } },
+      getPassword: async () => '',
+      isMovementSafe: () => false
+    });
+    runtime.start();
+    vi.advanceTimersByTime(20000);
+    expect(runtime.activeMovement).toBe('');
+    expect(bot.setControlState).not.toHaveBeenCalledWith(expect.any(String), true);
+    runtime.dispose();
+    vi.useRealTimers();
+  });
+
 });
