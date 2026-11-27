@@ -40,7 +40,7 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
   }, [account?.id]);
 
   function patch<K extends keyof CharacterSettings>(section: K, value: Partial<CharacterSettings[K]>) {
-    setSettings(current => ({ ...current, [section]: { ...current[section], ...value } }));
+    setSettings(current => ({ ...current, [section]: { ...current[section], ...value } } as CharacterSettings));
   }
   async function save(event: FormEvent) {
     event.preventDefault();
