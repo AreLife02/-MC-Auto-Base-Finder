@@ -80,3 +80,16 @@
 .auth-badge.offline{background:rgba(80,200,140,.16);color:#6fdca8}
 .auth-badge.microsoft{background:rgba(90,150,255,.16);color:#8ab4ff}
 .modal textarea{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:transparent;border:1px solid var(--line,#2a3140);border-radius:8px;padding:8px;resize:vertical}
+
+/* Character editor: compact, low-motion form controls. */
+.character-editor{width:min(760px,calc(100vw - 48px));max-height:calc(100vh - 48px);overflow:auto}
+.editor-tabs{display:flex;flex-wrap:wrap;gap:5px;margin:18px 0}
+.editor-tabs button{font-size:10px;padding:8px 10px}
+.editor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.editor-field{display:flex;flex-direction:column;gap:6px;color:#9ba8b7;font-size:11px;min-width:0}
+.editor-field input,.editor-field select{width:100%;min-width:0;height:36px;border:1px solid #2a3542;border-radius:6px;background:#111821;color:#e8ebf2;padding:0 10px;outline:none}
+.editor-field input:focus,.editor-field select:focus{border-color:#9cdb5d}
+.editor-toggle{display:flex;align-items:center;gap:9px;min-height:36px;color:#c1cad5;font-size:11px}
+.editor-toggle input{accent-color:#a5df65}
+.editor-wide{grid-column:1/-1}
+@media(max-width:760px){.editor-grid{grid-template-columns:1fr}.editor-wide{grid-column:auto}.character-editor{width:calc(100vw - 24px)}}
