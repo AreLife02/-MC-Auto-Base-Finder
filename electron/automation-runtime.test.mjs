@@ -6,7 +6,7 @@ function fakeBot() {
     entity: {}, food: 20,
     inventory: { items: () => [] },
     chat: vi.fn(), swingArm: vi.fn(), equip: vi.fn(), consume: vi.fn(),
-    setControlState: vi.fn()
+    setControlState: vi.fn(), on: vi.fn()
   };
 }
 

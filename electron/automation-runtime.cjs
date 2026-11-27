@@ -18,7 +18,7 @@ function renderSecretCommand(template, password) {
   return command;
 }
 
-function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}, onAuthCommand, timers = globalThis }) {
+function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}, onAuthCommand, onNearbyPlayer, timers = globalThis }) {
   let active = false;
   let disposed = false;
   let tickTimer = null;
@@ -40,7 +40,7 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
   const commands = Array.isArray(login.extraAfkCommands) ? login.extraAfkCommands.filter(value => typeof value === 'string' && value.trim().startsWith('/') && value.length <= 120) : [];
   const sendAuth = typeof onAuthCommand === 'function' ? onAuthCommand : command => bot.chat(command);
   const notifications = config.notifications || {};
-  const onNearbyPlayer = typeof arguments[0]?.onNearbyPlayer === 'function' ? arguments[0].onNearbyPlayer : () => {};
+  const handleNearbyPlayer = typeof onNearbyPlayer === 'function' ? onNearbyPlayer : () => {};
   function notifyLimited(key, title, detail, level = 'warning', cooldownMs = 60000) {
     const now = Date.now();
     if (now - (notificationAt.get(key) || 0) < cooldownMs) return;
@@ -59,7 +59,7 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
       current.add(player.username);
       if (!nearbyPlayers.has(player.username)) {
         notifyLimited('nearby:' + player.username, 'Player nearby', player.username + ' is within 8 blocks.', 'warning', 60000);
-        try { onNearbyPlayer(player.username); } catch {}
+        try { handleNearbyPlayer(player.username); } catch {}
       }
       playerAlertAt.set(player.username, now);
     }
