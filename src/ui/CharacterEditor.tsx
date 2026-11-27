@@ -95,7 +95,7 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
       {field('Login command template', settings.login.loginCommand, value => patch('login', { loginCommand: value }))}
       {toggle('Automatic registration', settings.login.autoRegister, value => patch('login', { autoRegister: value }))}
       {field('Register command template', settings.login.registerCommand, value => patch('login', { registerCommand: value }))}
-      <p className="bot-safety-note editor-wide">Templates are saved per character. Automatic sending is not enabled by this settings screen yet; verification and CAPTCHA are never automated.</p>
+      <p className="bot-safety-note editor-wide">When enabled, matching login/register prompts trigger one server command using the encrypted character password. Verification and CAPTCHA are never automated.</p>
       <label className="editor-field"><span>Server transfer</span><select value={settings.login.transferMode} onChange={event => patch('login', { transferMode: event.target.value as CharacterSettings['login']['transferMode'] })}><option value="none">Disabled</option><option value="command">Command</option><option value="gui">Menu / GUI (not active)</option></select></label>
       {field('Transfer command', settings.login.transferCommand, value => patch('login', { transferCommand: value }), '/skyblock')}
       {field('Second menu target', settings.login.secondMenuTarget, value => patch('login', { secondMenuTarget: value }))}
@@ -104,13 +104,13 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
       <label className="editor-field editor-wide"><span>Extra AFK commands (one per line)</span><textarea rows={4} value={settings.login.extraAfkCommands.join('\n')} onChange={event => patch('login', { extraAfkCommands: event.target.value.split('\n').slice(0,20) })}/></label>
     </div>}
     {tab === 'automation' && <div className="editor-grid">
-      {toggle('Automatic movement (Anti-AFK)', settings.automation.antiAfk, value => patch('automation', { antiAfk: value }))}
-      {field('Movement interval (seconds)', settings.automation.antiAfkIntervalSeconds, value => patch('automation', { antiAfkIntervalSeconds: Number(value) }))}
+      {toggle('Scheduled AFK commands', settings.automation.antiAfk, value => patch('automation', { antiAfk: value }))}
+      {field('AFK command interval (seconds)', settings.automation.antiAfkIntervalSeconds, value => patch('automation', { antiAfkIntervalSeconds: Number(value) }))}
       {toggle('Automatic eating', settings.automation.autoEat, value => patch('automation', { autoEat: value }))}
-      {toggle('Automatic clicker (no block breaking / item use)', settings.automation.autoClicker, value => patch('automation', { autoClicker: value }))}
+      {toggle('Arm-swing clicker (no block breaking / item use)', settings.automation.autoClicker, value => patch('automation', { autoClicker: value }))}
       {toggle('Automatic commands', settings.automation.autoCommands, value => patch('automation', { autoCommands: value }))}
       {toggle('AI chat replies (off by default)', settings.automation.aiChat, value => patch('automation', { aiChat: value }))}
-      <p className="bot-safety-note editor-wide">These are saved preferences only. Automation modules are not activated in this phase. AI chat has no API integration and remains inactive.</p>
+      <p className="bot-safety-note editor-wide">AFK commands, auto-eating and arm swings run only while this character is spawned. AFK commands use the commands configured on the Login & transfer tab. AI chat has no API integration and remains inactive.</p>
     </div>}
     {tab === 'connection' && <div className="editor-grid">
       {toggle('Automatic reconnect', settings.connection.autoReconnect, value => patch('connection', { autoReconnect: value }))}
@@ -128,7 +128,7 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
       {toggle('Notify when a player approaches (Java)', settings.notifications.nearbyPlayer, value => patch('notifications', { nearbyPlayer: value }))}
       {toggle('Pause on verification / CAPTCHA', settings.notifications.pauseOnVerification, value => patch('notifications', { pauseOnVerification: value }))}
       {toggle('Stop when a player approaches', settings.notifications.stopWhenPlayerNearby, value => patch('notifications', { stopWhenPlayerNearby: value }))}
-      <p className="bot-safety-note editor-wide">Notification rules are stored but are not yet connected to live bot events.</p>
+      <p className="bot-safety-note editor-wide">Verification prompts pause this character's automation and create a local warning. Other notification filters will be connected in a later pass.</p>
     </div>}
     {tab === 'advanced' && <div className="editor-grid">
       {field('Bot group', settings.advanced.group, value => patch('advanced', { group: value }))}

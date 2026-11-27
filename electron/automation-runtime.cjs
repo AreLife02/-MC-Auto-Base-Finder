@@ -92,7 +92,7 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
       lastClickAt = now;
       try { bot.swingArm('right'); } catch { /* ignore transient bot state */ }
     }
-    if (automation.antiAfk && commands.length && now - lastAuthAt >= 0) {
+    if ((automation.antiAfk || automation.autoCommands) && commands.length) {
       const interval = Math.max(10, Math.min(600, Number(automation.antiAfkIntervalSeconds) || 45)) * 1000;
       if (!tick.lastAfkAt || now - tick.lastAfkAt >= interval) {
         tick.lastAfkAt = now;
