@@ -185,3 +185,6 @@ The new runtime tests have been committed but have not been executed in this edi
 - [x] Notify when a character remains disconnected for 60 seconds when its per-character option is enabled.
 - [x] Update Character Editor help text to reflect active reconnect and notification behavior.
 - [ ] Run the expanded automation tests and full project verification. GitHub Actions attempts on this branch currently fail before steps are assigned; this is not a code test result.
+
+- [x] Distinguish the authentication command being sent from server-confirmed login/registration success; detect common server success and invalid-password responses without logging credentials.
+- [x] Allow the stop-on-nearby-player option to monitor proximity even when the separate nearby-player notification toggle is off.

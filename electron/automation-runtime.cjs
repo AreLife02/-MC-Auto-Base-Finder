@@ -49,7 +49,7 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
     notify(title, detail, level);
   }
   function checkNearbyPlayers(now) {
-    if (!notifications.nearbyPlayer || !bot.entity?.position || !bot.players) return;
+    if (!(notifications.nearbyPlayer || notifications.stopWhenPlayerNearby) || !bot.entity?.position || !bot.players) return;
     const current = new Set();
     for (const player of Object.values(bot.players)) {
       if (!player || !player.username || player.username === bot.username || !player.entity?.position) continue;
@@ -59,8 +59,8 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
       if (!Number.isFinite(distance) || distance > 8) continue;
       current.add(player.username);
       if (!nearbyPlayers.has(player.username)) {
-        notifyLimited('nearby:' + player.username, 'Player nearby', player.username + ' is within 8 blocks.', 'warning', 60000);
-        try { handleNearbyPlayer(player.username); } catch {}
+        if (notifications.nearbyPlayer) notifyLimited('nearby:' + player.username, 'Player nearby', player.username + ' is within 8 blocks.', 'warning', 60000);
+        if (notifications.stopWhenPlayerNearby) { try { handleNearbyPlayer(player.username); } catch {} }
       }
     }
     nearbyPlayers.clear();
