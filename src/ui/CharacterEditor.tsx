@@ -46,18 +46,21 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
   async function save(event: FormEvent) {
     event.preventDefault();
     setSaving(true); setError('');
+    let newlyCreatedId = '';
     try {
       const input = { name: name.trim(), host: host.trim(), port: Number(port), version: version.trim(), authType, ...(authType === 'offline' ? { username: username.trim() } : {}) };
       const saved = account ? await window.mcFinder.updateAccount(account.id, input) : await window.mcFinder.addAccount(input);
+      if (!account) newlyCreatedId = saved.id;
       await window.mcFinder.setProfileSettings(saved.id, settings);
       if (password) {
-        if (!passwordEncryptionAvailable && account) throw new Error('Windows secure storage is unavailable. The server password was not saved.');
+        if (account && !passwordEncryptionAvailable) throw new Error('Windows secure storage is unavailable. The server password was not saved.');
         await window.mcFinder.setProfileServerPassword(saved.id, password);
       } else if (clearPassword) {
         await window.mcFinder.setProfileServerPassword(saved.id, '');
       }
       onSaved(saved);
     } catch (reason) {
+      if (newlyCreatedId) await window.mcFinder.removeAccount(newlyCreatedId).catch(() => false);
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally { setSaving(false); }
   }
@@ -81,7 +84,7 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
       {field('Minecraft version', version, setVersion, '1.21.11')}
       {authType === 'microsoft' && <p className="bot-safety-note editor-wide">Microsoft sign-in uses the official device-code flow. Do not enter your Microsoft password here.</p>}
       <label className="editor-field editor-wide"><span>Server password (optional, separate from Microsoft account)</span><input type="password" value={password} onChange={event => { setPassword(event.target.value); setClearPassword(false); }} autoComplete="new-password" placeholder={passwordConfigured ? 'Saved securely — enter a new value to replace' : 'Enter server login password'}/>{passwordConfigured && <button type="button" className="mini-button stop" onClick={() => { setPassword(''); setClearPassword(true); }}>Clear saved password</button>}</label>
-      <p className="bot-safety-note editor-wide">{passwordConfigured ? 'A server password is saved in the encrypted local vault.' : 'No server password saved.'} {passwordEncryptionAvailable ? 'Windows secure storage is available.' : 'Secure storage is unavailable; password saving is disabled.'}</p>
+      <p className="bot-safety-note editor-wide">{passwordConfigured ? 'A server password is saved in the encrypted local vault.' : 'No server password saved.'} {account ? (passwordEncryptionAvailable ? 'Windows secure storage is available.' : 'Secure storage is unavailable; password saving is disabled.') : 'Secure storage is checked securely when you save a password.'}</p>
     </div>}
     {tab === 'login' && <div className="editor-grid">
       {toggle('Automatic login', settings.login.autoLogin, value => patch('login', { autoLogin: value }))}
