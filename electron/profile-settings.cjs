@@ -84,13 +84,14 @@ function createProfileSettingsStore(filePath) {
       for (const [id, value] of Object.entries(parsed)) if (/^[0-9a-f-]{36}$/i.test(id)) result[id] = normalizeProfileSettings(value);
       return result;
     } catch (error) {
-      if (error.code === 'ENOENT') return {};
       try {
         const parsed = JSON.parse(await fs.readFile(backupPath, 'utf8'));
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Backup format is invalid.');
         const result = {};
         for (const [id, value] of Object.entries(parsed)) if (/^[0-9a-f-]{36}$/i.test(id)) result[id] = normalizeProfileSettings(value);
         return result;
       } catch (backupError) {
+        if (backupError.code === 'ENOENT' && error.code === 'ENOENT') return {};
         if (backupError.code === 'ENOENT') throw error;
         throw new Error('Character settings and backup are unreadable.');
       }
