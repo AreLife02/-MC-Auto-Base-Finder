@@ -93,3 +93,5 @@
 .editor-toggle input{accent-color:#a5df65}
 .editor-wide{grid-column:1/-1}
 @media(max-width:760px){.editor-grid{grid-template-columns:1fr}.editor-wide{grid-column:auto}.character-editor{width:calc(100vw - 24px)}}
+
+.editor-field textarea{width:100%;min-width:0;resize:vertical;border:1px solid #2a3542;border-radius:6px;background:#111821;color:#e8ebf2;padding:9px 10px;outline:none;font:inherit}.editor-field textarea:focus{border-color:#9cdb5d}
