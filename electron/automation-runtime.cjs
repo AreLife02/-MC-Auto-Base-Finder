@@ -25,6 +25,8 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
   let transferTimer = null;
   let lastAuthAt = 0;
   let authKind = '';
+  let pendingAuthKind = '';
+  let pendingAuthUntil = 0;
   let lastFoodAttempt = 0;
   let lastClickAt = 0;
   let commandIndex = 0;
@@ -73,6 +75,15 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
       notify('Verification required — automation paused', 'The server requested a verification or CAPTCHA. Complete it manually; the app will not solve it.', 'warning');
       return false;
     }
+    if (pendingAuthKind && Date.now() <= pendingAuthUntil && AUTH_SUCCESS_PATTERN.test(text)) {
+      const completed = pendingAuthKind;
+      pendingAuthKind = '';
+      notify(completed === 'register' ? 'Registration confirmed' : 'Login confirmed', 'The server sent a message indicating that authentication succeeded.', 'success');
+    } else if (pendingAuthKind && Date.now() <= pendingAuthUntil && AUTH_FAILURE_PATTERN.test(text)) {
+      const failed = pendingAuthKind;
+      pendingAuthKind = '';
+      notify(failed === 'register' ? 'Registration may have failed' : 'Login failed', 'The server rejected the authentication attempt. Check the character password and command template.', 'error');
+    } else if (pendingAuthKind && Date.now() > pendingAuthUntil) pendingAuthKind = '';
     if (notifications.privateMessage && /(?:whisper|private message|message from|tells you|-> you|fısıldadı|fisildadi|özel mesaj)/i.test(text)) {
       notifyLimited('private-message', 'Private message received', 'A server chat message appears to be a private message.', 'info', 10000);
     }
@@ -92,7 +103,9 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
         return false;
       }
       sendAuth(command);
-      notify(kind === 'register' ? 'Automatic registration command sent' : 'Automatic login command sent', 'The configured server command was sent once. The password was not recorded.', 'success');
+      pendingAuthKind = kind;
+      pendingAuthUntil = Date.now() + 45000;
+      notify(kind === 'register' ? 'Registration command sent' : 'Login command sent', 'The configured command was sent once; waiting for the server to confirm the result.', 'info');
       return true;
     } catch {
       notify('Automatic authentication failed', 'The encrypted server password could not be read. Check Windows secure storage and the character settings.', 'error');

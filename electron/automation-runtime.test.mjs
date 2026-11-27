@@ -27,7 +27,23 @@ describe('per-character bot automation runtime', () => {
     expect(await runtime.handleMessage('Please /login to continue')).toBe(true);
     expect(send).toHaveBeenCalledWith('/login private-pass');
     expect(notify.mock.calls.flat().join(' ')).not.toContain('private-pass');
+    expect(notify).toHaveBeenCalledWith('Login command sent', 'The configured command was sent once; waiting for the server to confirm the result.', 'info');
+    await runtime.handleMessage('You have successfully logged in');
+    expect(notify).toHaveBeenCalledWith('Login confirmed', 'The server sent a message indicating that authentication succeeded.', 'success');
     expect(await runtime.handleMessage('Please /login to continue')).toBe(false);
+    runtime.dispose();
+  });
+
+  it('reports rejected credentials without repeating the authentication command', async () => {
+    const bot = fakeBot(), notify = vi.fn(), send = vi.fn();
+    const runtime = createAutomationRuntime({
+      bot, settings: { login: { autoLogin: true, loginCommand: '/login {password}' } },
+      getPassword: async () => 'wrong-pass', notify, onAuthCommand: send
+    });
+    await runtime.handleMessage('Please /login to continue');
+    await runtime.handleMessage('Incorrect password');
+    expect(notify).toHaveBeenCalledWith('Login failed', 'The server rejected the authentication attempt. Check the character password and command template.', 'error');
+    expect(send).toHaveBeenCalledTimes(1);
     runtime.dispose();
   });
 
