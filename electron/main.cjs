@@ -54,6 +54,7 @@ const discoveryBusy = new Set();
 const discoveryErrorSignatures = new Map();
 const alertedRegions = new Set();
 const explorationTasks = new Map();
+const explorationMovementBlocks = new Set();
 const rtpTasks = new Map();
 const MAX_STORED_TARGETS = 10000;
 const MAX_CHAT_MESSAGES = 200;
@@ -246,6 +247,7 @@ async function startRtpDiscovery(accountId) {
   if (!initialSession || initialSession.status !== 'online' || !initialSession.bot.entity) {
     throw new Error('Connect this bot and wait until it is online before requesting RTP.');
   }
+  initialSession.automation?.stopMovement();
   const task = { cancelled: false, loop: null, failure: null };
   rtpTasks.set(accountId, task);
   let command;
@@ -364,6 +366,7 @@ function cancelRtpDiscovery(accountId) {
 }
 
 function startExploration(accountId, options = {}) {
+  explorationMovementBlocks.add(accountId);
   return explorationStartManager.start(accountId, async isCancelled => {
     sessionLifecycle.assertCanStart();
     if (isCancelled()) throw new Error('Exploration start was cancelled.');
@@ -576,7 +579,7 @@ function startExploration(accountId, options = {}) {
       }
       throw error;
     }
-  });
+  }).finally(() => explorationMovementBlocks.delete(accountId));
 }
 
 // --- Microsoft token protection -------------------------------------------
@@ -805,7 +808,7 @@ async function startBotInternal(accountId, isCancelled) {
     settings: characterSettings,
     getPassword: () => profileSecretStore.get(accountId),
     notify: (type, detail, level = 'info') => recordEvent({ type: 'automation', level, accountId, title: type, detail }),
-    isMovementSafe: () => !explorationTasks.has(accountId) && !rtpTasks.has(accountId),
+    isMovementSafe: () => !explorationTasks.has(accountId) && !explorationMovementBlocks.has(accountId) && !rtpTasks.has(accountId),
     onNearbyPlayer: username => {
       if (characterSettings.notifications?.stopWhenPlayerNearby) {
         stopExploration(accountId, 'Nearby player detected: ' + username);
