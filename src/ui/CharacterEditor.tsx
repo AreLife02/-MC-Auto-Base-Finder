@@ -94,7 +94,7 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
       {field('Second menu target', settings.login.secondMenuTarget, value => patch('login', { secondMenuTarget: value }))}
       {field('Command delay (ms)', settings.login.commandDelayMs, value => patch('login', { commandDelayMs: Number(value) }))}
       {toggle('Slow down login commands', settings.login.slowLogin, value => patch('login', { slowLogin: value }))}
-      {field('Extra AFK commands (one per line)', settings.login.extraAfkCommands.join('\n'), value => patch('login', { extraAfkCommands: value.split('\n').slice(0,20) }))}
+      <label className="editor-field editor-wide"><span>Extra AFK commands (one per line)</span><textarea rows={4} value={settings.login.extraAfkCommands.join('\n')} onChange={event => patch('login', { extraAfkCommands: event.target.value.split('\n').slice(0,20) })}/></label>
     </div>}
     {tab === 'automation' && <div className="editor-grid">
       {toggle('Automatic movement (Anti-AFK)', settings.automation.antiAfk, value => patch('automation', { antiAfk: value }))}
