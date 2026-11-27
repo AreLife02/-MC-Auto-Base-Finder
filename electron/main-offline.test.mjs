@@ -150,10 +150,13 @@ describe('chat before the world spawn (login plugins)', () => {
     await call('bot:start', a.id); await call('bot:start', b.id);
     created.forEach((bot, index) => { bot.chat = text => sent.push([index, text]); });
     await expect(call('bot:send', a.id, '/login secret')).rejects.toThrow('not accepted');
-    created[0].emit('login');
+    // Some servers deliver the login prompt before Mineflayer's public login event.
     created[0].emit('message', { toString: () => 'Please /login <password>' });
     await call('bot:send', a.id, '/login secret');
-    expect(sent).toEqual([[0, '/login secret']]);
+    // A late login event must not downgrade the prompt phase or disable the chat again.
+    created[0].emit('login');
+    await call('bot:send', a.id, '/login second-secret');
+    expect(sent).toEqual([[0, '/login secret'], [0, '/login second-secret']]);
     const history = await call('bot:history', a.id);
     expect(history.map(entry => entry.direction)).toEqual(['incoming', 'outgoing']);
     expect(await call('bot:history', b.id)).toEqual([]);
