@@ -22,13 +22,14 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
   let active = false;
   let disposed = false;
   let tickTimer = null;
-  let sneakTimer = null;
+  let transferTimer = null;
   let lastAuthAt = 0;
   let authKind = '';
   let lastFoodAttempt = 0;
   let lastClickAt = 0;
   let commandIndex = 0;
   let busyEating = false;
+  let transferSent = false;
   const config = settings || {};
   const login = config.login || {};
   const automation = config.automation || {};
@@ -107,6 +108,19 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
     if (disposed || active) return;
     active = true;
     tick.lastAfkAt = 0;
+    if (!transferSent && login.transferMode === 'command' && typeof login.transferCommand === 'string') {
+      const command = login.transferCommand.trim();
+      if (command.startsWith('/') && command.length <= 120 && !/[\\r\\n\\0]/.test(command)) {
+        transferSent = true;
+        transferTimer = timers.setTimeout(() => {
+          transferTimer = null;
+          if (!active || disposed) return;
+          try { bot.chat(command); notify('Server transfer command sent', 'The configured transfer command was sent once.', 'info'); }
+          catch { notify('Server transfer failed', 'The configured transfer command could not be sent.', 'warning'); }
+        }, Math.max(250, Math.min(10000, Number(login.commandDelayMs) || 1500)));
+        if (typeof transferTimer?.unref === 'function') transferTimer.unref();
+      }
+    }
     tickTimer = timers.setInterval(tick, 1000);
     if (typeof tickTimer?.unref === 'function') tickTimer.unref();
     tick();
@@ -115,8 +129,8 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
     active = false;
     if (tickTimer) timers.clearInterval(tickTimer);
     tickTimer = null;
-    if (sneakTimer) timers.clearTimeout(sneakTimer);
-    sneakTimer = null;
+    if (transferTimer) timers.clearTimeout(transferTimer);
+    transferTimer = null;
     try { bot.setControlState('sneak', false); } catch {}
   }
   function dispose() {
