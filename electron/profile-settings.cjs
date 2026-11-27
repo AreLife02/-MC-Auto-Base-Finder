@@ -101,7 +101,13 @@ function createProfileSettingsStore(filePath) {
     await fs.mkdir(path.dirname(filePath), { recursive: true });
     const temp = filePath + '.' + crypto.randomUUID() + '.tmp';
     try {
-      try { await fs.copyFile(filePath, backupPath); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+      try {
+        const current = JSON.parse(await fs.readFile(filePath, 'utf8'));
+        if (current && typeof current === 'object' && !Array.isArray(current)) {
+          for (const [id, value] of Object.entries(current)) if (/^[0-9a-f-]{36}$/i.test(id)) normalizeProfileSettings(value);
+          await fs.copyFile(filePath, backupPath);
+        }
+      } catch (error) { if (error.code !== 'ENOENT') { /* Preserve the last known-good backup when the primary is corrupt. */ } }
       await fs.writeFile(temp, JSON.stringify(value, null, 2), { encoding: 'utf8', mode: 0o600 });
       await fs.rename(temp, filePath);
     } catch (error) {
