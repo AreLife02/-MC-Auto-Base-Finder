@@ -188,4 +188,26 @@ describe('per-character bot automation runtime', () => {
     vi.useRealTimers();
   });
 
+  it('immediately releases directional controls when movement automation is paused', () => {
+    vi.useFakeTimers();
+    const bot = fakeBot();
+    bot.entity.position = { x: 0, y: 64, z: 0 };
+    const runtime = createAutomationRuntime({
+      bot,
+      settings: { automation: { movementAntiAfk: true, movementAntiAfkIntervalSeconds: 15, movementAntiAfkDurationMs: 1200 } },
+      getPassword: async () => ''
+    });
+    runtime.start();
+    vi.advanceTimersByTime(15000);
+    const direction = runtime.activeMovement;
+    expect(direction).not.toBe('');
+    runtime.pause();
+    expect(runtime.activeMovement).toBe('');
+    expect(bot.setControlState).toHaveBeenCalledWith(direction, false);
+    vi.advanceTimersByTime(3000);
+    expect(runtime.activeMovement).toBe('');
+    runtime.dispose();
+    vi.useRealTimers();
+  });
+
 });
