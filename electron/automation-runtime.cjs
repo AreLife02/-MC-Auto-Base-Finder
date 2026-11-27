@@ -18,11 +18,14 @@ function renderSecretCommand(template, password) {
   return command;
 }
 
-function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}, onAuthCommand, onNearbyPlayer, timers = globalThis }) {
+function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}, onAuthCommand, onNearbyPlayer, isMovementSafe, timers = globalThis }) {
   let active = false;
   let disposed = false;
   let tickTimer = null;
   let transferTimer = null;
+  let movementTimer = null;
+  let nextMovementAt = 0;
+  let activeMovement = '';
   let lastAuthAt = 0;
   let authKind = '';
   let pendingAuthKind = '';
@@ -42,6 +45,35 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
   const sendAuth = typeof onAuthCommand === 'function' ? onAuthCommand : command => bot.chat(command);
   const notifications = config.notifications || {};
   const handleNearbyPlayer = typeof onNearbyPlayer === 'function' ? onNearbyPlayer : () => {};
+  const canMove = typeof isMovementSafe === 'function' ? isMovementSafe : () => true;
+  const MOVEMENT_CONTROLS = ['forward', 'back', 'left', 'right'];
+  function stopMovement() {
+    if (movementTimer) timers.clearTimeout(movementTimer);
+    movementTimer = null;
+    for (const control of MOVEMENT_CONTROLS) {
+      try { bot.setControlState(control, false); } catch {}
+    }
+    activeMovement = '';
+  }
+  function runMovement(now) {
+    if (!automation.movementAntiAfk || movementTimer || now < nextMovementAt) return;
+    const intervalSeconds = Math.max(15, Math.min(300, Number(automation.movementAntiAfkIntervalSeconds) || 60));
+    nextMovementAt = now + intervalSeconds * 1000;
+    if (!bot.entity?.position || bot.entity.onGround === false) return;
+    try { if (!canMove()) return; } catch { return; }
+    const direction = MOVEMENT_CONTROLS[Math.floor(Math.random() * MOVEMENT_CONTROLS.length)];
+    const durationMs = Math.max(300, Math.min(1500, Number(automation.movementAntiAfkDurationMs) || 700));
+    stopMovement();
+    try {
+      bot.setControlState(direction, true);
+      activeMovement = direction;
+      movementTimer = timers.setTimeout(() => {
+        movementTimer = null;
+        stopMovement();
+      }, durationMs);
+      if (typeof movementTimer?.unref === 'function') movementTimer.unref();
+    } catch { stopMovement(); }
+  }
   function notifyLimited(key, title, detail, level = 'warning', cooldownMs = 60000) {
     const now = Date.now();
     if (notificationAt.has(key) && now - notificationAt.get(key) < cooldownMs) return;
@@ -142,6 +174,7 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
       } else if (bot.health > threshold + 2) lowHealthAlerted = false;
     }
     checkNearbyPlayers(now);
+    runMovement(now);
     if (automation.autoClicker && now - lastClickAt >= 1000) {
       lastClickAt = now;
       try { bot.swingArm('right'); } catch { /* ignore transient bot state */ }
@@ -161,6 +194,7 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
     if (disposed || active) return;
     active = true;
     tick.lastAfkAt = 0;
+    nextMovementAt = Date.now() + Math.max(15, Math.min(300, Number(automation.movementAntiAfkIntervalSeconds) || 60)) * 1000;
     if (!transferSent && login.transferMode === 'command' && typeof login.transferCommand === 'string') {
       const command = login.transferCommand.trim();
       if (command.startsWith('/') && command.length <= 120 && !/[\r\n\0]/.test(command)) {
@@ -185,6 +219,7 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
     tickTimer = null;
     if (transferTimer) timers.clearTimeout(transferTimer);
     transferTimer = null;
+    stopMovement();
     try { bot.setControlState('sneak', false); } catch {}
   }
   function dispose() {
@@ -192,7 +227,7 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
     pause();
     disposed = true;
   }
-  return { handleMessage, start, pause, dispose, get active() { return active; } };
+  return { handleMessage, start, pause, dispose, stopMovement, get active() { return active; }, get activeMovement() { return activeMovement; } };
 }
 
 module.exports = { createAutomationRuntime, renderSecretCommand, FOOD_NAMES };
