@@ -32,7 +32,6 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
   let transferSent = false;
   let lowHealthAlerted = false;
   const nearbyPlayers = new Set();
-  const playerAlertAt = new Map();
   const notificationAt = new Map();
   const config = settings || {};
   const login = config.login || {};
@@ -61,9 +60,7 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
         notifyLimited('nearby:' + player.username, 'Player nearby', player.username + ' is within 8 blocks.', 'warning', 60000);
         try { handleNearbyPlayer(player.username); } catch {}
       }
-      playerAlertAt.set(player.username, now);
     }
-    for (const username of nearbyPlayers) if (!current.has(username)) playerAlertAt.delete(username);
     nearbyPlayers.clear();
     for (const username of current) nearbyPlayers.add(username);
   }

@@ -81,4 +81,39 @@ describe('per-character bot automation runtime', () => {
     runtime.dispose();
     vi.useRealTimers();
   });
+
+  it('emits low-health and private-message notifications with safe details', async () => {
+    vi.useFakeTimers();
+    const bot = fakeBot(), notify = vi.fn();
+    bot.health = 4;
+    const runtime = createAutomationRuntime({
+      bot,
+      settings: { notifications: { lowHealth: true, lowHealthThreshold: 6, privateMessage: true } },
+      getPassword: async () => '', notify
+    });
+    runtime.start();
+    await runtime.handleMessage('Alice whispers to you: hello');
+    expect(notify).toHaveBeenCalledWith('Bot health is low', 'Current health: 4 / 20.', 'warning');
+    expect(notify).toHaveBeenCalledWith('Private message received', 'A server chat message appears to be a private message.', 'info');
+    runtime.dispose();
+    vi.useRealTimers();
+  });
+
+  it('detects a nearby player once on approach and invokes the optional stop callback', () => {
+    vi.useFakeTimers();
+    const bot = fakeBot(), notify = vi.fn(), onNearbyPlayer = vi.fn();
+    bot.username = 'Scout';
+    bot.entity.position = { x: 0, y: 0, z: 0 };
+    bot.players = { friend: { username: 'Friend', entity: { position: { x: 3, y: 0, z: 0 } } } };
+    const runtime = createAutomationRuntime({
+      bot,
+      settings: { notifications: { nearbyPlayer: true, stopWhenPlayerNearby: true } },
+      getPassword: async () => '', notify, onNearbyPlayer
+    });
+    runtime.start();
+    expect(onNearbyPlayer).toHaveBeenCalledWith('Friend');
+    expect(notify).toHaveBeenCalledWith('Player nearby', 'Friend is within 8 blocks.', 'warning');
+    runtime.dispose();
+    vi.useRealTimers();
+  });
 });
