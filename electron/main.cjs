@@ -763,7 +763,10 @@ async function startBotInternal(accountId, isCancelled) {
     if (!canHandleEvent()) return;
     session.status = 'connecting';
     session.loggedIn = true;
-    setAccountStatus(accountId, 'connecting', 'Connected to the server; waiting to enter the game. If the server asks for /login or /register, type it in Chat.', 'joined');
+    const phase = accountPhases.get(accountId) === 'login-required' ? 'login-required' : 'joined';
+    setAccountStatus(accountId, 'connecting', phase === 'login-required'
+      ? 'The server is asking you to log in or register. Type the required command in Chat.'
+      : 'Connected to the server; waiting to enter the game. If the server asks for /login or /register, type it in Chat.', phase);
   });
   bot.on('spawn', () => {
     if (!canHandleEvent()) return;
@@ -806,7 +809,11 @@ async function startBotInternal(accountId, isCancelled) {
     if (!canHandleEvent()) return;
     const text = message.toString();
     pushChat(accountId, 'incoming', text);
-    if (session.status === 'connecting' && session.loggedIn && accountPhases.get(accountId) !== 'login-required' && looksLikeAuthPrompt(text)) {
+    if (session.status === 'connecting' && looksLikeAuthPrompt(text)) {
+      // Mineflayer can deliver the server's first play-state auth prompt before its
+      // public "login" event is observed by the UI. Receiving a server chat packet
+      // proves that the play connection is active, so unlock only this bot's chat.
+      session.loggedIn = true;
       setAccountStatus(accountId, 'connecting', 'The server is asking you to log in or register. Type /login <password> or /register <password> <password> in Chat.', 'login-required');
     }
   });
