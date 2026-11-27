@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { canChatInPhase, phaseLabel } from '../lib/connection-phase';
+import CharacterEditor from './CharacterEditor';
 
 interface Props {
   accounts: AccountProfile[];
@@ -24,6 +25,8 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
   const [batchProgress, setBatchProgress] = useState('');
   const cancelBatch = useRef(false);
   const [typeFilter, setTypeFilter] = useState<'all' | 'microsoft' | 'offline'>('all');
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorAccount, setEditorAccount] = useState<AccountProfile | undefined>(undefined);
 
   useEffect(() => {
     if (!selectedId && accounts.length) setSelectedId(accounts[0].id);
@@ -146,6 +149,27 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusyId(''); }
   }
+  async function duplicate(accountId: string) {
+    try {
+      const copy = await window.mcFinder.duplicateAccount(accountId);
+      setSelectedId(copy.id);
+      await onRefresh();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+  }
+  async function remove(accountId: string) {
+    const target = accounts.find(item => item.id === accountId);
+    if (!target || !window.confirm('Delete character "' + target.name + '"? Its own settings and encrypted server password will also be deleted. Other characters are not affected.')) return;
+    try {
+      await window.mcFinder.removeAccount(accountId);
+      if (selectedId === accountId) setSelectedId('');
+      await onRefresh();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+  }
+  function openEditor(account?: AccountProfile) {
+    setEditorAccount(account);
+    setEditorOpen(true);
+    setError('');
+  }
   async function send(event: FormEvent) {
     event.preventDefault();
     if (!selectedId || !draft.trim()) return;
@@ -154,7 +178,7 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
   }
 
   return <section>
-    <div className="page-heading"><div><div className="eyebrow">LIVE CONNECTIONS</div><h1>Bot manager</h1><p>Manage independent Minecraft client sessions, inspect each connection state, and use per-bot chat.</p></div><span className="subtle-tag">{activeBotCount} / {MAX_ACTIVE_BOTS} ACTIVE</span></div>
+    <div className="page-heading"><div><div className="eyebrow">LIVE CONNECTIONS</div><h1>Bot manager</h1><p>Manage independent Minecraft client sessions, inspect each connection state, and use per-bot chat.</p></div><div className="bot-group-actions"><span className="subtle-tag">{activeBotCount} / {MAX_ACTIVE_BOTS} ACTIVE</span><button className="primary-button" onClick={() => openEditor()}>Create character +</button></div></div>
     {error && <div className="error-banner">{error}</div>}
     {accounts.length === 0 ? <div className="panel empty-state"><div className="empty-icon">◈</div><h3>No saved profiles</h3><p>Add a Minecraft server profile before starting a bot.</p><button className="secondary-button" onClick={onGoAccounts}>Open accounts</button></div> :
       <div className="bot-layout">
@@ -167,6 +191,9 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
             <div className="bot-controls">
               {account.status === 'online' || account.status === 'connecting' || account.status === 'recovering' ? <button className="mini-button stop" disabled={busyId === account.id} onClick={e => { e.stopPropagation(); stop(account.id); }}>Stop</button> :
                 <button className="mini-button start" disabled={busyId === account.id || botSlotsRemaining === 0} onClick={e => { e.stopPropagation(); start(account.id); }}>{busyId === account.id ? '…' : 'Start'}</button>}
+              <button className="mini-button" onClick={e => { e.stopPropagation(); openEditor(account); }}>Edit</button>
+              <button className="mini-button" onClick={e => { e.stopPropagation(); duplicate(account.id); }}>Copy</button>
+              <button className="mini-button stop" onClick={e => { e.stopPropagation(); remove(account.id); }}>Delete</button>
             </div>
           </div>)}
           {batchProgress && <div className="bot-safety-note" role="status">{batchProgress}</div>}
@@ -177,6 +204,7 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
           <form className="chat-compose" onSubmit={send}><input value={draft} onChange={e => setDraft(e.target.value)} placeholder={chatEnabled ? (selected?.phase === 'login-required' ? 'Type /login <password> or /register <password> <password>' : 'Send a chat message or command…') : 'Start the bot to enable chat'} disabled={!chatEnabled} maxLength={256}/><button className="primary-button" disabled={!chatEnabled || !draft.trim()}>Send ↗</button></form>
         </div>
       </div>}
+    {editorOpen && <CharacterEditor account={editorAccount} onClose={() => setEditorOpen(false)} onSaved={async saved => { setEditorOpen(false); setSelectedId(saved.id); await onRefresh(); }} />}
     {authCode && <div className="modal-backdrop"><div className="modal auth-modal"><div className="eyebrow">MICROSOFT DEVICE SIGN-IN</div><h2>Authorize {authCode.accountName || 'this Minecraft account'}</h2><p>Open the official Microsoft link, enter the code below, and complete sign-in. MC Finder never asks for your password.</p><div className="device-code">{authCode.code}</div><div className="modal-actions"><button className="secondary-button" onClick={() => window.mcFinder.copyText(authCode.code)}>Copy code</button><button className="primary-button" onClick={() => window.mcFinder.openMicrosoftLink()}>Open Microsoft sign-in ↗</button></div><button className="text-button" onClick={() => setAuthCode(null)}>Dismiss</button></div></div>}
   </section>;
 }
