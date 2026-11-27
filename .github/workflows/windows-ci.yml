@@ -1,17 +1,46 @@
 name: Windows desktop CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+concurrency:
+  group: windows-desktop-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  verify-and-package:
+  verify:
+    name: Type-check, tests, and renderer build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build renderer
+        run: npm run build
+
+  package-windows:
+    name: Build Windows NSIS installer
+    needs: verify
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -24,18 +53,9 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
-      - name: Type-check
-        run: npm run typecheck
-
-      - name: Run tests
-        run: npm test
-
-      - name: Build renderer
-        run: npm run build
-
-      - name: Package Windows installer
+      - name: Build Windows installer
         run: npm run dist:win
 
       - name: Upload installer artifact

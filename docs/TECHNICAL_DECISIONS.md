@@ -27,6 +27,35 @@ Only inspect blocks/chunks already delivered to the bot by the server and curren
 Do not launch many clients by default. Measure one bot first, then 2, 5, and 10, recording process memory, CPU, reconnect rate, and server policy. A 30-account data model is not evidence that 30 live connections are safe or performant.
 
 
-## Discovery scanner (first implementation)
+## Discovery and region analysis
 
-The first scanner uses Mineflayer's `bot.findBlocks` against the bot's current client-side world representation and verifies each returned position with `bot.blockAt`. It does not move the bot, request chunks, or inspect server-side state. It checks a 48-block radius every 8 seconds for mob spawners, chests, trapped chests, barrels, and colored shulker boxes. Results are de-duplicated by server, dimension, and coordinates and stored in the app's local `discovered-targets.json` file (up to 10,000 records). Discovery automatically stops when the bot disconnects or is stopped. This is a block-target finder, not yet a complete base-classification algorithm; local test-world and target-server integration tests remain required.
+The scanner uses Mineflayer's `bot.findBlocks` against the connected client's
+loaded-world representation and rechecks candidates with `bot.blockAt`. It
+searches a bounded 48-block radius every 8 seconds and queries spawners,
+shulker boxes, and containers independently so common containers do not crowd
+out rarer targets. Candidate coordinates are checked for finite values and
+distance from the live bot position. Results are deduplicated and persisted by
+normalized server, dimension, and block coordinates, up to 10,000 records.
+Single-flight scans and generation checks prevent cancelled or superseded scans
+from writing stale results.
+
+Region analysis clusters nearby targets separately by server and dimension. It
+uses deterministic spatial clustering with a bounded extent to avoid both
+fixed-grid boundary splits and unbounded transitive chains. The score is a
+heuristic lead with visible reasons, not proof of a player base. Neither
+discovery nor region analysis requests chunks or accesses hidden server data.
+
+## Optional RTP and exploration
+
+RTP is a server-configured, opt-in command. A hop is considered successful only
+after a finite coordinate change beyond a minimum distance or a dimension
+change; the app waits for the destination area to load, scans it, then observes
+a 30-second dwell before another hop. The operation is single-flight per bot
+and is cancelled on disconnect, death, explicit stop, or command changes.
+
+Exploration is separately opt-in. Its bounded A* planner and movement controller
+consider only loaded blocks, validate safe standing positions and transitions,
+recheck transitions before movement, reserve work cells across bot sessions in
+one application instance, and stop on unsafe or stalled conditions. Runtime
+compatibility with server-specific terrain and movement rules still requires an
+allowed live-server test.
