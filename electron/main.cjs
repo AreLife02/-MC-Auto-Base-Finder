@@ -373,6 +373,7 @@ function startExploration(accountId, options = {}) {
       throw new Error('Connect this bot and wait until it is online before starting exploration.');
     }
     const bot = session.bot;
+    session.automation?.stopMovement();
     const ensureActive = () => {
       sessionLifecycle.assertCanStart();
       if (isCancelled()) throw new Error('Exploration start was cancelled.');
@@ -804,6 +805,7 @@ async function startBotInternal(accountId, isCancelled) {
     settings: characterSettings,
     getPassword: () => profileSecretStore.get(accountId),
     notify: (type, detail, level = 'info') => recordEvent({ type: 'automation', level, accountId, title: type, detail }),
+    isMovementSafe: () => !explorationTasks.has(accountId) && !rtpTasks.has(accountId),
     onNearbyPlayer: username => {
       if (characterSettings.notifications?.stopWhenPlayerNearby) {
         stopExploration(accountId, 'Nearby player detected: ' + username);
