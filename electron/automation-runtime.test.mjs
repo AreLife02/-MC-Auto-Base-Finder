@@ -99,6 +99,21 @@ describe('per-character bot automation runtime', () => {
     vi.useRealTimers();
   });
 
+  it('does not suppress the first alert when the clock starts at zero', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(0));
+    const bot = fakeBot(), notify = vi.fn();
+    bot.health = 4;
+    const runtime = createAutomationRuntime({
+      bot, settings: { notifications: { lowHealth: true, lowHealthThreshold: 6 } },
+      getPassword: async () => '', notify
+    });
+    runtime.start();
+    expect(notify).toHaveBeenCalledWith('Bot health is low', 'Current health: 4 / 20.', 'warning');
+    runtime.dispose();
+    vi.useRealTimers();
+  });
+
   it('detects a nearby player once on approach and invokes the optional stop callback', () => {
     vi.useFakeTimers();
     const bot = fakeBot(), notify = vi.fn(), onNearbyPlayer = vi.fn();

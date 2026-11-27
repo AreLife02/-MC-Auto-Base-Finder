@@ -42,7 +42,7 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
   const handleNearbyPlayer = typeof onNearbyPlayer === 'function' ? onNearbyPlayer : () => {};
   function notifyLimited(key, title, detail, level = 'warning', cooldownMs = 60000) {
     const now = Date.now();
-    if (now - (notificationAt.get(key) || 0) < cooldownMs) return;
+    if (notificationAt.has(key) && now - notificationAt.get(key) < cooldownMs) return;
     notificationAt.set(key, now);
     notify(title, detail, level);
   }

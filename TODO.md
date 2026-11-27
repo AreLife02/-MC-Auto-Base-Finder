@@ -175,3 +175,13 @@ A source checkbox is not a claim that a feature has passed live Minecraft or end
 - [ ] Verify Mineflayer eating, prompt matching, transfer commands, and reconnect behavior against an explicitly permitted Minecraft 1.21.11 test server.
 
 The new runtime tests have been committed but have not been executed in this editing environment. GitHub Actions run 46056558235 on the updated branch commit failed before runner assignment: the Ubuntu job had an empty steps array and the Windows packaging job was skipped. This is an infrastructure/billing allocation failure, not a test result. No live server test or new installer build is claimed.
+
+
+## Phase 4 — notification integration — 2026-11-27
+
+- [x] Connect low-health alerts to each bot's health state.
+- [x] Detect common private-message formats and create local notifications without copying message contents into event details.
+- [x] Detect nearby player entities within 8 blocks and optionally stop that character's automatic exploration.
+- [x] Notify when a character remains disconnected for 60 seconds when its per-character option is enabled.
+- [x] Update Character Editor help text to reflect active reconnect and notification behavior.
+- [ ] Run the expanded automation tests and full project verification. GitHub Actions attempts on this branch currently fail before steps are assigned; this is not a code test result.
