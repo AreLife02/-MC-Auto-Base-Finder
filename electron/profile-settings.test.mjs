@@ -27,6 +27,12 @@ describe('per-character settings', () => {
       expect((await store.get(b)).automation.antiAfk).toBe(true);
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
+  it('keeps movement Anti-AFK disabled by default and validates its timing bounds', () => {
+    expect(defaults().automation.movementAntiAfk).toBe(false);
+    expect(normalizeProfileSettings({ automation: { movementAntiAfk: true, movementAntiAfkIntervalSeconds: 30, movementAntiAfkDurationMs: 900 } }).automation).toMatchObject({ movementAntiAfk: true, movementAntiAfkIntervalSeconds: 30, movementAntiAfkDurationMs: 900 });
+    expect(() => normalizeProfileSettings({ automation: { movementAntiAfkIntervalSeconds: 5 } })).toThrow();
+    expect(() => normalizeProfileSettings({ automation: { movementAntiAfkDurationMs: 2000 } })).toThrow();
+  });
   it('validates commands and rejects out-of-range timing values', () => {
     expect(() => normalizeProfileSettings({ login: { loginCommand: 'x'.repeat(121) } })).toThrow();
     expect(() => normalizeProfileSettings({ connection: { maxReconnectAttempts: 999 } })).toThrow();
