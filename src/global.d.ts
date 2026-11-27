@@ -1,6 +1,14 @@
 export {};
 
 declare global {
+  interface CharacterSettings {
+    version: number;
+    login: { autoLogin: boolean; loginCommand: string; autoRegister: boolean; registerCommand: string; transferMode: 'none' | 'command' | 'gui'; transferCommand: string; secondMenuTarget: string; commandDelayMs: number; slowLogin: boolean; extraAfkCommands: string[] };
+    automation: { antiAfk: boolean; antiAfkIntervalSeconds: number; autoEat: boolean; autoClicker: boolean; autoCommands: boolean; aiChat: boolean };
+    connection: { autoReconnect: boolean; autoRespawn: boolean; reconnectDelaySeconds: number; maxReconnectAttempts: number; lowPowerMode: boolean; customOptions: Record<string, string | number | boolean> };
+    notifications: { offlineAfter60Seconds: boolean; lowHealth: boolean; lowHealthThreshold: number; privateMessage: boolean; nearbyPlayer: boolean; pauseOnVerification: boolean; stopWhenPlayerNearby: boolean };
+    advanced: { group: string; notes: string };
+  }
   interface AccountProfile {
     id: string;
     name: string;
@@ -88,6 +96,12 @@ declare global {
       listAccounts: () => Promise<AccountProfile[]>;
       addAccount: (input: { name: string; host: string; port: number; version: string; authType?: 'microsoft' | 'offline'; username?: string }) => Promise<AccountProfile>;
       removeAccount: (id: string) => Promise<boolean>;
+      updateAccount: (id: string, input: { name: string; host: string; port: number; version: string; authType?: 'microsoft' | 'offline'; username?: string }) => Promise<AccountProfile>;
+      duplicateAccount: (id: string) => Promise<AccountProfile>;
+      getProfileSettings: (id: string) => Promise<CharacterSettings>;
+      setProfileSettings: (id: string, settings: CharacterSettings) => Promise<CharacterSettings>;
+      setProfileServerPassword: (id: string, password: string) => Promise<{ configured: boolean }>;
+      getProfileSecretStatus: (id: string) => Promise<{ configured: boolean; encryptionAvailable: boolean }>;
       setRtpCommand: (id: string, command: string) => Promise<AccountProfile>;
       setDiscordWebhook: (id: string, webhook: string) => Promise<{ accountId: string; configured: boolean }>;
       startRtpDiscovery: (id: string) => Promise<{ started: boolean; position: { x: number; y: number; z: number }; dimension: string }>;
