@@ -53,6 +53,7 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
   }, [selectedId, onRefresh]);
 
   const selected = accounts.find(account => account.id === selectedId);
+  const chatEnabled = Boolean(selected && ['online', 'connecting', 'recovering'].includes(selected.status));
   const activeBotCount = accounts.filter(account => ['online', 'connecting', 'recovering'].includes(account.status)).length;
   const botSlotsRemaining = Math.max(0, MAX_ACTIVE_BOTS - activeBotCount);
   const visibleAccounts = accounts.filter(account => typeFilter === 'all' || account.authType === typeFilter);
@@ -172,7 +173,7 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
         </div>
         <div className="panel chat-panel"><div className="panel-head"><div><h3>{selected ? selected.name : 'Bot chat'}</h3><p>{selected ? selected.host + ':' + selected.port + (selected.authType === 'offline' ? ' · offline' : ' · Microsoft') : 'Select a client'}</p></div><span className={'connection-badge ' + (selected?.status || 'offline')}>● {selected?.status || 'offline'}</span></div>
           <div className="chat-log">{messages.length === 0 ? <div className="chat-empty"><span>⌁</span><strong>No chat activity</strong><small>Start a client to see server messages here.</small></div> : messages.map((message, index) => <div key={message.at + index} className={'chat-message ' + message.direction}><time>{new Date(message.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time><p>{message.message}</p></div>)}</div>
-          <form className="chat-compose" onSubmit={send}><input value={draft} onChange={e => setDraft(e.target.value)} placeholder={selected?.status === 'online' ? 'Send a chat message or command…' : 'Connect a bot to enable chat'} disabled={selected?.status !== 'online'} maxLength={256}/><button className="primary-button" disabled={selected?.status !== 'online' || !draft.trim()}>Send ↗</button></form>
+          <form className="chat-compose" onSubmit={send}><input value={draft} onChange={e => setDraft(e.target.value)} placeholder={chatEnabled ? (selected?.status === 'connecting' ? 'Server is waiting? Send /login <password> or /register <password> <password>' : 'Send a chat message or command…') : 'Start the bot to enable chat'} disabled={!chatEnabled} maxLength={256}/><button className="primary-button" disabled={!chatEnabled || !draft.trim()}>Send ↗</button></form>
         </div>
       </div>}
     {authCode && <div className="modal-backdrop"><div className="modal auth-modal"><div className="eyebrow">MICROSOFT DEVICE SIGN-IN</div><h2>Authorize {authCode.accountName || 'this Minecraft account'}</h2><p>Open the official Microsoft link, enter the code below, and complete sign-in. MC Finder never asks for your password.</p><div className="device-code">{authCode.code}</div><div className="modal-actions"><button className="secondary-button" onClick={() => window.mcFinder.copyText(authCode.code)}>Copy code</button><button className="primary-button" onClick={() => window.mcFinder.openMicrosoftLink()}>Open Microsoft sign-in ↗</button></div><button className="text-button" onClick={() => setAuthCode(null)}>Dismiss</button></div></div>}

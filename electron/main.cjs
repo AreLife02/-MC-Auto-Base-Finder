@@ -751,13 +751,14 @@ async function startBotInternal(accountId, isCancelled) {
     throw error;
   }
 
-  const session = { bot, status: 'connecting', stopRequested: false, kicked: false, connectionFailed: false, dead: false, resumeDiscoveryAfterRespawn: false };
+  const session = { bot, status: 'connecting', loggedIn: false, stopRequested: false, kicked: false, connectionFailed: false, dead: false, resumeDiscoveryAfterRespawn: false };
   sessions.set(accountId, session);
   const isCurrentSession = () => sessions.get(accountId) === session;
   const canHandleEvent = options => canHandleSessionEvent(sessions, accountId, session, options);
   bot.on('login', () => {
     if (!canHandleEvent()) return;
     session.status = 'connecting';
+    session.loggedIn = true;
     setAccountStatus(accountId, 'connecting', 'Minecraft login accepted; waiting for world spawn');
   });
   bot.on('spawn', () => {
@@ -968,7 +969,10 @@ function registerIpc() {
     const message = String(rawMessage || '').trim();
     if (!message || message.length > 256 || /[\r\n]/.test(message)) throw new Error('Chat message must be 1–256 characters on one line.');
     const session = sessions.get(id);
-    if (!session || session.status !== 'online') throw new Error('This bot is not connected.');
+    if (!session || !['online', 'connecting', 'recovering'].includes(session.status)) throw new Error('This bot is not connected.');
+    // Login/auth plugins (/login, /register) are answered before the world spawn, so chat
+    // is allowed as soon as the server accepted the connection, not only once spawned.
+    if (!session.loggedIn) throw new Error('The server has not accepted this connection yet. Try again in a moment.');
     session.bot.chat(message);
     pushChat(id, 'outgoing', message);
     return true;

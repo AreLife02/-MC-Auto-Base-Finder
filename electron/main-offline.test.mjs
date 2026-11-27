@@ -15,7 +15,7 @@ const mainPath = require.resolve('./main.cjs');
 const directories = [];
 afterEach(async () => { while (directories.length) await rm(directories.pop(), { recursive: true, force: true }); });
 
-async function bootMain() {
+async function bootMain({ autoSpawn = true } = {}) {
   const userData = await mkdtemp(join(tmpdir(), 'mc-finder-offline-'));
   directories.push(userData);
   const handlers = new Map();
@@ -42,7 +42,7 @@ async function bootMain() {
       bot.end = bot.quit;
       bot.chat = () => {};
       created.push(bot);
-      setImmediate(() => { bot.emit('login'); bot.emit('spawn'); });
+      if (autoSpawn) setImmediate(() => { bot.emit('login'); bot.emit('spawn'); });
       return bot;
     }
   };
@@ -132,5 +132,33 @@ describe('offline accounts in the main process', () => {
     expect(await exists(join(userData, 'auth-cache', microsoft.id))).toBe(true);
     expect((await call('accounts:list')).map(account => account.authType)).toEqual(['microsoft']);
     await call('bot:stop', microsoft.id);
+  });
+});
+
+describe('chat before the world spawn (login plugins)', () => {
+  it('accepts /login while connecting once the server accepted the login, and keeps chats separate', async () => {
+    const { call, created } = await bootMain({ autoSpawn: false });
+    const a = await call('accounts:add', { authType: 'offline', username: 'Alpha', ...server });
+    const b = await call('accounts:add', { authType: 'offline', username: 'Beta', ...server });
+    const sent = [];
+    await call('bot:start', a.id); await call('bot:start', b.id);
+    created.forEach((bot, index) => { bot.chat = text => sent.push([index, text]); });
+    await expect(call('bot:send', a.id, '/login secret')).rejects.toThrow('not accepted');
+    created[0].emit('login');
+    created[0].emit('message', { toString: () => 'Please /login <password>' });
+    await call('bot:send', a.id, '/login secret');
+    expect(sent).toEqual([[0, '/login secret']]);
+    const history = await call('bot:history', a.id);
+    expect(history.map(entry => entry.direction)).toEqual(['incoming', 'outgoing']);
+    expect(await call('bot:history', b.id)).toEqual([]);
+    expect((await call('accounts:list')).find(item => item.id === a.id).status).toBe('connecting');
+  });
+
+  it('refuses to send once the bot is offline', async () => {
+    const { call, created } = await bootMain();
+    const a = await call('accounts:add', { authType: 'offline', username: 'Alpha', ...server });
+    await call('bot:start', a.id); await settle();
+    await call('bot:stop', a.id); await settle();
+    await expect(call('bot:send', a.id, 'hello')).rejects.toThrow('not connected');
   });
 });
