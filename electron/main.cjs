@@ -666,8 +666,15 @@ function setAccountStatus(accountId, status, detail = '', phase) {
   emitBotEvent(accountId, 'status', { status, detail, phase: nextPhase });
 }
 
+function redactSensitiveChatMessage(message) {
+  const value = String(message).slice(0, 2000);
+  if (/^\/(?:login|l|log)\s+/i.test(value)) return '/login ********';
+  if (/^\/(?:register|reg)\s+/i.test(value)) return '/register ******** ********';
+  return value;
+}
+
 function pushChat(accountId, direction, message) {
-  const entry = { direction, message: String(message).slice(0, 2000), at: new Date().toISOString() };
+  const entry = { direction, message: redactSensitiveChatMessage(message), at: new Date().toISOString() };
   const history = chatHistory.get(accountId) || [];
   history.push(entry);
   if (history.length > MAX_CHAT_MESSAGES) history.splice(0, history.length - MAX_CHAT_MESSAGES);
