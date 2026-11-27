@@ -9,6 +9,7 @@ Branch: `feature/prioritized-discovery-scan`
 - Added `electron/profile-secret-store.cjs`, a per-character encrypted secret vault. It uses Electron `safeStorage` and fails closed when OS encryption is unavailable. It never writes a server password in plaintext.
 - The vault is stored separately at `profile-secrets.json`; the regular account profile and character settings do not contain the server password.
 - Added scoped IPC methods to set a server password and inspect whether one is configured. The renderer can never read the plaintext password.
+- Manual `/login`, `/l`, `/log`, `/register`, and `/reg` commands are redacted in per-bot chat history and chat events; the actual command is still sent to the server.
 - Deleting a character removes only that character's secret record and settings record.
 - Microsoft password collection was not added; Microsoft continues to use the official device-code flow.
 
