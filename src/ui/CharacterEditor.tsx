@@ -5,7 +5,7 @@ type Props = { account?: AccountProfile; onClose: () => void; onSaved: (account:
 const freshSettings = (): CharacterSettings => ({
   version: 1,
   login: { autoLogin: false, loginCommand: '/login {password}', autoRegister: false, registerCommand: '/register {password} {password}', transferMode: 'none', transferCommand: '', secondMenuTarget: '', commandDelayMs: 1500, slowLogin: true, extraAfkCommands: [] },
-  automation: { antiAfk: false, antiAfkIntervalSeconds: 45, autoEat: false, autoClicker: false, autoCommands: false, aiChat: false },
+  automation: { antiAfk: false, antiAfkIntervalSeconds: 45, autoEat: false, autoClicker: false, autoCommands: false, aiChat: false, movementAntiAfk: false, movementAntiAfkIntervalSeconds: 60, movementAntiAfkDurationMs: 700 },
   connection: { autoReconnect: true, autoRespawn: false, reconnectDelaySeconds: 5, maxReconnectAttempts: 5, lowPowerMode: false, customOptions: {} },
   notifications: { offlineAfter60Seconds: true, lowHealth: false, lowHealthThreshold: 6, privateMessage: false, nearbyPlayer: false, pauseOnVerification: true, stopWhenPlayerNearby: false },
   advanced: { group: 'Default', notes: '' }
@@ -105,12 +105,15 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
     </div>}
     {tab === 'automation' && <div className="editor-grid">
       {toggle('Scheduled AFK commands', settings.automation.antiAfk, value => patch('automation', { antiAfk: value }))}
+      {toggle('Movement Anti-AFK (short random movements)', settings.automation.movementAntiAfk, value => patch('automation', { movementAntiAfk: value }))}
+      {field('Movement interval (seconds, 15–300)', settings.automation.movementAntiAfkIntervalSeconds, value => patch('automation', { movementAntiAfkIntervalSeconds: Number(value) }))}
+      {field('Movement duration (ms, 300–1500)', settings.automation.movementAntiAfkDurationMs, value => patch('automation', { movementAntiAfkDurationMs: Number(value) }))}
       {field('AFK command interval (seconds)', settings.automation.antiAfkIntervalSeconds, value => patch('automation', { antiAfkIntervalSeconds: Number(value) }))}
       {toggle('Automatic eating', settings.automation.autoEat, value => patch('automation', { autoEat: value }))}
       {toggle('Arm-swing clicker (no block breaking / item use)', settings.automation.autoClicker, value => patch('automation', { autoClicker: value }))}
       {toggle('Automatic commands', settings.automation.autoCommands, value => patch('automation', { autoCommands: value }))}
       {toggle('AI chat replies (off by default)', settings.automation.aiChat, value => patch('automation', { aiChat: value }))}
-      <p className="bot-safety-note editor-wide">AFK commands, auto-eating and arm swings run only while this character is spawned. AFK commands use the commands configured on the Login & transfer tab. AI chat has no API integration and remains inactive.</p>
+      <p className="bot-safety-note editor-wide">Movement Anti-AFK makes brief random directional movements only while idle; it pauses during exploration, RTP, death and disconnect. AFK commands, auto-eating and arm swings run only while this character is spawned. AFK commands use the commands configured on the Login & transfer tab. AI chat has no API integration and remains inactive.</p>
     </div>}
     {tab === 'connection' && <div className="editor-grid">
       {toggle('Automatic reconnect', settings.connection.autoReconnect, value => patch('connection', { autoReconnect: value }))}
