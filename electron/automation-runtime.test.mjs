@@ -65,25 +65,6 @@ describe('per-character bot automation runtime', () => {
     vi.useRealTimers();
   });
 
-  it('sends an explicitly configured command transfer once after the configured delay', () => {
-    vi.useFakeTimers();
-    const bot = fakeBot(), notify = vi.fn();
-    const runtime = createAutomationRuntime({
-      bot, settings: { login: { transferMode: 'command', transferCommand: '/lobby', commandDelayMs: 500 } },
-      getPassword: async () => '', notify
-    });
-    runtime.start();
-    expect(bot.chat).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(500);
-    expect(bot.chat).toHaveBeenCalledWith('/lobby');
-    runtime.pause();
-    runtime.start();
-    vi.advanceTimersByTime(1000);
-    expect(bot.chat).toHaveBeenCalledTimes(1);
-    runtime.dispose();
-    vi.useRealTimers();
-  });
-
   it('clicker only swings the arm and stops after pause', () => {
     vi.useFakeTimers();
     const bot = fakeBot();

@@ -863,6 +863,7 @@ async function startBotInternal(accountId, isCancelled) {
   });
   bot.on('error', error => {
     if (!isCurrentSession()) return;
+    automation.dispose();
     session.connectionFailed = true;
     session.status = 'error';
     cancelRtpDiscovery(accountId);

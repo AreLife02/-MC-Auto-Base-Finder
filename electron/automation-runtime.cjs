@@ -110,11 +110,11 @@ function createAutomationRuntime({ bot, settings, getPassword, notify = () => {}
     tick.lastAfkAt = 0;
     if (!transferSent && login.transferMode === 'command' && typeof login.transferCommand === 'string') {
       const command = login.transferCommand.trim();
-      if (command.startsWith('/') && command.length <= 120 && !/[\\r\\n\\0]/.test(command)) {
-        transferSent = true;
+      if (command.startsWith('/') && command.length <= 120 && !/[\r\n\0]/.test(command)) {
         transferTimer = timers.setTimeout(() => {
           transferTimer = null;
           if (!active || disposed) return;
+          transferSent = true;
           try { bot.chat(command); notify('Server transfer command sent', 'The configured transfer command was sent once.', 'info'); }
           catch { notify('Server transfer failed', 'The configured transfer command could not be sent.', 'warning'); }
         }, Math.max(250, Math.min(10000, Number(login.commandDelayMs) || 1500)));
