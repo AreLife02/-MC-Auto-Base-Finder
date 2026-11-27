@@ -13,6 +13,8 @@ const { createExplorationStore } = require('./exploration-store.cjs');
 const { createExplorationCoordinator } = require('./exploration-coordinator.cjs');
 const { createTokenVault, probeCacheFactorySupport } = require('./token-vault.cjs');
 const { createAccountStore } = require('./account-store.cjs');
+const { createProfileSettingsStore } = require('./profile-settings.cjs');
+const { createProfileSecretStore } = require('./profile-secret-store.cjs');
 const { looksLikeAuthPrompt, canChatInPhase } = require('./auth-prompt.cjs');
 const { accountAuthType, parseNewAccountInput, hasDuplicateOfflineAccount, buildBotOptions, explainConnectionFailure } = require('./account-auth.cjs');
 const { waitForBotEnd, shutdownSessions, canPublishStoppedStatus } = require('./session-shutdown.cjs');
@@ -66,6 +68,8 @@ function targetFile() {
 }
 
 const accountStore = createAccountStore(accountFile());
+const profileSettingsStore = createProfileSettingsStore(path.join(app.getPath('userData'), 'profile-settings.json'));
+const profileSecretStore = createProfileSecretStore({ filePath: path.join(app.getPath('userData'), 'profile-secrets.json'), safeStorage });
 const targetStore = createTargetStore(targetFile(), { maxTargets: MAX_STORED_TARGETS });
 const eventStore = createEventStore(path.join(app.getPath('userData'), 'events.json'));
 const explorationStore = createExplorationStore(path.join(app.getPath('userData'), 'exploration-progress.json'));
@@ -877,7 +881,7 @@ async function stopBot(accountId) {
 }
 
 const ACCOUNT_ID_IPC_CHANNELS = new Set([
-  'accounts:set-rtp-command', 'accounts:set-discord-webhook', 'accounts:remove',
+  'accounts:set-rtp-command', 'accounts:set-discord-webhook', 'accounts:remove', 'accounts:settings:get', 'accounts:settings:set', 'accounts:secret:set', 'accounts:secret:status', 'accounts:duplicate', 'accounts:update',
   'exploration:start', 'exploration:state', 'exploration:stop',
   'rtp:start-discovery', 'rtp:cancel', 'rtp:state',
   'discovery:start', 'discovery:stop',
@@ -910,6 +914,55 @@ function registerIpc() {
       return [...accounts, account];
     });
     return toPublicAccount(account, 'offline');
+  });
+  handleIpc('accounts:settings:get', async (_event, id) => {
+    const accounts = await readAccounts();
+    if (!accounts.some(account => account.id === id)) throw new Error('Saved character was not found.');
+    return profileSettingsStore.get(id);
+  });
+  handleIpc('accounts:settings:set', async (_event, id, settings) => {
+    const accounts = await readAccounts();
+    if (!accounts.some(account => account.id === id)) throw new Error('Saved character was not found.');
+    return profileSettingsStore.set(id, settings);
+  });
+  handleIpc('accounts:secret:set', async (_event, id, password) => {
+    const accounts = await readAccounts();
+    if (!accounts.some(account => account.id === id)) throw new Error('Saved character was not found.');
+    return profileSecretStore.set(id, password);
+  });
+  handleIpc('accounts:secret:status', async (_event, id) => {
+    const accounts = await readAccounts();
+    if (!accounts.some(account => account.id === id)) throw new Error('Saved character was not found.');
+    return { configured: await profileSecretStore.has(id), encryptionAvailable: profileSecretStore.isAvailable() };
+  });
+  handleIpc('accounts:duplicate', async (_event, id) => {
+    const source = (await readAccounts()).find(account => account.id === id);
+    if (!source) throw new Error('Saved character was not found.');
+    const copy = { ...source, id: crypto.randomUUID(), name: (source.name + ' copy').slice(0, 40), status: 'offline', createdAt: new Date().toISOString() };
+    if (copy.authType === 'offline') {
+      const base = String(copy.username || 'Bot').slice(0, 13);
+      let suffix = 2;
+      const accounts = await readAccounts();
+      while (accounts.some(item => item.authType === 'offline' && item.host.toLowerCase() === copy.host.toLowerCase() && item.port === copy.port && item.username.toLowerCase() === (base + '_' + suffix).toLowerCase())) suffix += 1;
+      copy.username = (base + '_' + suffix).slice(0, 16);
+      copy.name = copy.username;
+    }
+    await accountStore.update(accounts => [...accounts, copy]);
+    await profileSettingsStore.copy(id, copy.id);
+    await profileSecretStore.copy(id, copy.id);
+    return toPublicAccount(copy, 'offline');
+  });
+  handleIpc('accounts:update', async (_event, id, input) => {
+    if (sessions.has(id) || reconnectTimers.has(id)) throw new Error('Stop this character before editing its connection details.');
+    const fields = parseNewAccountInput(input);
+    const updated = await accountStore.update(accounts => {
+      const current = accounts.find(account => account.id === id);
+      if (!current) throw new Error('Saved character was not found.');
+      const candidate = { ...current, ...fields };
+      if (hasDuplicateOfflineAccount(accounts.filter(account => account.id !== id), candidate)) throw new Error('Another offline character already uses this name on this server.');
+      return accounts.map(account => account.id === id ? candidate : account);
+    });
+    return toPublicAccount(updated.find(account => account.id === id), 'offline');
   });
   handleIpc('accounts:set-rtp-command', async (_event, id, rawCommand) => {
     const accountId = String(id || '');
@@ -960,6 +1013,7 @@ function registerIpc() {
       accountStatuses.delete(accountId);
       accountPhases.delete(accountId);
       chatHistory.delete(accountId);
+      await Promise.all([profileSettingsStore.remove(accountId), profileSecretStore.remove(accountId)]);
       await fs.rm(authCacheDir(accountId), { recursive: true, force: true });
       return true;
     });
