@@ -748,6 +748,7 @@ async function startBotInternal(accountId, isCancelled) {
   if (sessions.has(accountId)) return { started: true, alreadyRunning: true };
   setAccountStatus(accountId, 'connecting', offlineAccount ? 'Connecting with offline player name ' + account.username : 'Starting Microsoft device-code authentication');
 
+  const characterSettings = await profileSettingsStore.get(accountId);
   let bot;
   try {
     bot = mineflayer.createBot(buildBotOptions(account, {
@@ -767,7 +768,6 @@ async function startBotInternal(accountId, isCancelled) {
     throw error;
   }
 
-  const characterSettings = await profileSettingsStore.get(accountId);
   const automation = createAutomationRuntime({
     bot,
     settings: characterSettings,
@@ -849,7 +849,6 @@ async function startBotInternal(accountId, isCancelled) {
     session.kicked = true;
     automation.dispose();
     session.connectionFailed = true;
-    automation.dispose();
     session.status = 'error';
     cancelRtpDiscovery(accountId);
     stopDiscovery(accountId, 'Server kicked this bot; discovery stopped');
