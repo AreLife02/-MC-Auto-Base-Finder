@@ -1,13 +1,14 @@
 const path = require('node:path');
 
-function toPublicAccount(account, status) {
+function toPublicAccount(account, status, phase) {
   if (!account || typeof account !== 'object') return null;
   const { discordWebhookEncrypted, ...safeAccount } = account;
   return {
     ...safeAccount,
     authType: safeAccount.authType === 'offline' ? 'offline' : 'microsoft',
     discordWebhookConfigured: Boolean(discordWebhookEncrypted),
-    ...(status ? { status } : {})
+    ...(status ? { status } : {}),
+    ...(phase ? { phase } : {})
   };
 }
 

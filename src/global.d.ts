@@ -12,6 +12,8 @@ declare global {
     rtpCommand?: string;
     discordWebhookConfigured?: boolean;
     status: 'offline' | 'connecting' | 'online' | 'recovering' | 'error';
+    /** How far a connecting bot got: handshake, joined (chat works), login-required, or ready (in game). */
+    phase?: 'connecting' | 'joined' | 'login-required' | 'ready';
     createdAt: string;
   }
   interface AppEvent {
@@ -27,6 +29,7 @@ declare global {
     accountId: string;
     type: 'status' | 'chat' | 'auth-code' | 'rtp-status' | 'discovery-targets' | 'discovery-status' | 'exploration-status' | 'exploration-position' | 'bot-position';
     status?: AccountProfile['status'];
+    phase?: AccountProfile['phase'];
     detail?: string;
     message?: string;
     direction?: 'incoming' | 'outgoing';

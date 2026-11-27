@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { canChatInPhase, phaseLabel } from '../lib/connection-phase';
 
 interface Props {
   accounts: AccountProfile[];
@@ -53,7 +54,7 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
   }, [selectedId, onRefresh]);
 
   const selected = accounts.find(account => account.id === selectedId);
-  const chatEnabled = Boolean(selected && ['online', 'connecting', 'recovering'].includes(selected.status));
+  const chatEnabled = Boolean(selected && canChatInPhase(selected.status, selected.phase));
   const activeBotCount = accounts.filter(account => ['online', 'connecting', 'recovering'].includes(account.status)).length;
   const botSlotsRemaining = Math.max(0, MAX_ACTIVE_BOTS - activeBotCount);
   const visibleAccounts = accounts.filter(account => typeFilter === 'all' || account.authType === typeFilter);
@@ -162,7 +163,7 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
           {visibleAccounts.length === 0 && <div className="bot-safety-note">No {typeFilter} profiles. Add one on the Accounts page.</div>}
           {visibleAccounts.map(account => <div key={account.id} className={selectedId === account.id ? 'bot-row selected' : 'bot-row'} onClick={() => setSelectedId(account.id)}>
             <div className="account-avatar">{account.name.slice(0,1).toUpperCase()}</div>
-            <div className="account-main"><strong>{account.name} <span className={'auth-badge ' + account.authType}>{account.authType === 'offline' ? 'OFFLINE' : 'MICROSOFT'}</span></strong><small>{account.host}:{account.port}{account.authType === 'offline' ? ' · ' + account.username : ''}</small><span className={'bot-state ' + account.status}>{account.status}</span></div>
+            <div className="account-main"><strong>{account.name} <span className={'auth-badge ' + account.authType}>{account.authType === 'offline' ? 'OFFLINE' : 'MICROSOFT'}</span></strong><small>{account.host}:{account.port}{account.authType === 'offline' ? ' · ' + account.username : ''}</small><span className={'bot-state ' + account.status}>{phaseLabel(account.status, account.phase)}</span></div>
             <div className="bot-controls">
               {account.status === 'online' || account.status === 'connecting' || account.status === 'recovering' ? <button className="mini-button stop" disabled={busyId === account.id} onClick={e => { e.stopPropagation(); stop(account.id); }}>Stop</button> :
                 <button className="mini-button start" disabled={busyId === account.id || botSlotsRemaining === 0} onClick={e => { e.stopPropagation(); start(account.id); }}>{busyId === account.id ? '…' : 'Start'}</button>}
@@ -171,9 +172,9 @@ export default function BotManager({ accounts, onRefresh, onGoAccounts }: Props)
           {batchProgress && <div className="bot-safety-note" role="status">{batchProgress}</div>}
           <div className="bot-safety-note">Group start works on the selected type (offline by default): it connects one bot at a time, waits for it to become online, then waits {OFFLINE_SPACING_MS / 1000} s (offline, many servers throttle rapid reconnects) or {MICROSOFT_SPACING_MS / 1000} s (Microsoft) before the next. Offline and Microsoft bots share the same session cap. A connection timeout or error pauses the queue. Active sessions: {activeBotCount}/{MAX_ACTIVE_BOTS}. {botSlotsRemaining} slot(s) available. The session limit is a software ceiling, not a performance guarantee; increase bot count gradually and stop if CPU, RAM, or server limits are reached. Only connect to servers that explicitly permit bot clients. Discovery and movement stay off until separately enabled.</div>
         </div>
-        <div className="panel chat-panel"><div className="panel-head"><div><h3>{selected ? selected.name : 'Bot chat'}</h3><p>{selected ? selected.host + ':' + selected.port + (selected.authType === 'offline' ? ' · offline' : ' · Microsoft') : 'Select a client'}</p></div><span className={'connection-badge ' + (selected?.status || 'offline')}>● {selected?.status || 'offline'}</span></div>
+        <div className="panel chat-panel"><div className="panel-head"><div><h3>{selected ? selected.name : 'Bot chat'}</h3><p>{selected ? selected.host + ':' + selected.port + (selected.authType === 'offline' ? ' · offline' : ' · Microsoft') : 'Select a client'}</p></div><span className={'connection-badge ' + (selected?.status || 'offline')}>● {selected ? phaseLabel(selected.status, selected.phase) : 'offline'}</span></div>
           <div className="chat-log">{messages.length === 0 ? <div className="chat-empty"><span>⌁</span><strong>No chat activity</strong><small>Start a client to see server messages here.</small></div> : messages.map((message, index) => <div key={message.at + index} className={'chat-message ' + message.direction}><time>{new Date(message.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time><p>{message.message}</p></div>)}</div>
-          <form className="chat-compose" onSubmit={send}><input value={draft} onChange={e => setDraft(e.target.value)} placeholder={chatEnabled ? (selected?.status === 'connecting' ? 'Server is waiting? Send /login <password> or /register <password> <password>' : 'Send a chat message or command…') : 'Start the bot to enable chat'} disabled={!chatEnabled} maxLength={256}/><button className="primary-button" disabled={!chatEnabled || !draft.trim()}>Send ↗</button></form>
+          <form className="chat-compose" onSubmit={send}><input value={draft} onChange={e => setDraft(e.target.value)} placeholder={chatEnabled ? (selected?.phase === 'login-required' ? 'Type /login <password> or /register <password> <password>' : 'Send a chat message or command…') : 'Start the bot to enable chat'} disabled={!chatEnabled} maxLength={256}/><button className="primary-button" disabled={!chatEnabled || !draft.trim()}>Send ↗</button></form>
         </div>
       </div>}
     {authCode && <div className="modal-backdrop"><div className="modal auth-modal"><div className="eyebrow">MICROSOFT DEVICE SIGN-IN</div><h2>Authorize {authCode.accountName || 'this Minecraft account'}</h2><p>Open the official Microsoft link, enter the code below, and complete sign-in. MC Finder never asks for your password.</p><div className="device-code">{authCode.code}</div><div className="modal-actions"><button className="secondary-button" onClick={() => window.mcFinder.copyText(authCode.code)}>Copy code</button><button className="primary-button" onClick={() => window.mcFinder.openMicrosoftLink()}>Open Microsoft sign-in ↗</button></div><button className="text-button" onClick={() => setAuthCode(null)}>Dismiss</button></div></div>}

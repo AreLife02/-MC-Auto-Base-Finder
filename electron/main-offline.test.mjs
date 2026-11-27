@@ -151,7 +151,26 @@ describe('chat before the world spawn (login plugins)', () => {
     const history = await call('bot:history', a.id);
     expect(history.map(entry => entry.direction)).toEqual(['incoming', 'outgoing']);
     expect(await call('bot:history', b.id)).toEqual([]);
-    expect((await call('accounts:list')).find(item => item.id === a.id).status).toBe('connecting');
+    const entry = (await call('accounts:list')).find(item => item.id === a.id);
+    expect(entry.status).toBe('connecting');
+    expect(entry.phase).toBe('login-required');
+  });
+
+  it('separates joined from online: only a spawn makes the account online', async () => {
+    const { call, created } = await bootMain({ autoSpawn: false });
+    const a = await call('accounts:add', { authType: 'offline', username: 'Alpha', ...server });
+    await call('bot:start', a.id);
+    const state = async () => (await call('accounts:list')).find(item => item.id === a.id);
+    expect(await state()).toMatchObject({ status: 'connecting', phase: 'connecting' });
+    await expect(call('bot:send', a.id, '/login x')).rejects.toThrow('not accepted');
+    created[0].emit('login');
+    expect(await state()).toMatchObject({ status: 'connecting', phase: 'joined' });
+    created[0].emit('message', { toString: () => 'Welcome!' });
+    expect((await state()).phase).toBe('joined');
+    created[0].emit('message', { toString: () => 'Please /register <password> <password>' });
+    expect(await state()).toMatchObject({ status: 'connecting', phase: 'login-required' });
+    created[0].emit('spawn');
+    expect(await state()).toMatchObject({ status: 'online', phase: 'ready' });
   });
 
   it('refuses to send once the bot is offline', async () => {

@@ -13,6 +13,7 @@ const { createExplorationStore } = require('./exploration-store.cjs');
 const { createExplorationCoordinator } = require('./exploration-coordinator.cjs');
 const { createTokenVault, probeCacheFactorySupport } = require('./token-vault.cjs');
 const { createAccountStore } = require('./account-store.cjs');
+const { looksLikeAuthPrompt, canChatInPhase } = require('./auth-prompt.cjs');
 const { accountAuthType, parseNewAccountInput, hasDuplicateOfflineAccount, buildBotOptions, explainConnectionFailure } = require('./account-auth.cjs');
 const { waitForBotEnd, shutdownSessions, canPublishStoppedStatus } = require('./session-shutdown.cjs');
 const { canHandleSessionEvent } = require('./session-event-guard.cjs');
@@ -39,6 +40,7 @@ const explorationStartingDiscovery = new Set();
 const rtpManager = createRtpManager();
 const sessions = new Map();
 const accountStatuses = new Map();
+const accountPhases = new Map();
 const chatHistory = new Map();
 const reconnectAttempts = new Map();
 const reconnectTimers = new Map();
@@ -649,13 +651,15 @@ function emitBotEvent(accountId, type, data = {}) {
   }
 }
 
-function setAccountStatus(accountId, status, detail = '') {
+function setAccountStatus(accountId, status, detail = '', phase) {
   const previous = accountStatuses.get(accountId);
   accountStatuses.set(accountId, status);
+  const nextPhase = phase || (status === 'connecting' ? 'connecting' : status === 'online' ? 'ready' : null);
+  if (nextPhase) accountPhases.set(accountId, nextPhase); else accountPhases.delete(accountId);
   if (status !== previous && ['online', 'offline', 'recovering', 'error'].includes(status)) {
     recordEvent({ type: 'bot-status', level: status === 'online' ? 'success' : status === 'error' ? 'error' : status === 'recovering' ? 'warning' : 'info', accountId, title: status === 'online' ? 'Bot connected' : status === 'offline' ? 'Bot disconnected' : status === 'recovering' ? 'Bot recovering after death' : 'Bot connection error', detail });
   }
-  emitBotEvent(accountId, 'status', { status, detail });
+  emitBotEvent(accountId, 'status', { status, detail, phase: nextPhase });
 }
 
 function pushChat(accountId, direction, message) {
@@ -759,7 +763,7 @@ async function startBotInternal(accountId, isCancelled) {
     if (!canHandleEvent()) return;
     session.status = 'connecting';
     session.loggedIn = true;
-    setAccountStatus(accountId, 'connecting', 'Minecraft login accepted; waiting for world spawn');
+    setAccountStatus(accountId, 'connecting', 'Connected to the server; waiting to enter the game. If the server asks for /login or /register, type it in Chat.', 'joined');
   });
   bot.on('spawn', () => {
     if (!canHandleEvent()) return;
@@ -800,7 +804,11 @@ async function startBotInternal(accountId, isCancelled) {
   });
   bot.on('message', message => {
     if (!canHandleEvent()) return;
-    pushChat(accountId, 'incoming', message.toString());
+    const text = message.toString();
+    pushChat(accountId, 'incoming', text);
+    if (session.status === 'connecting' && session.loggedIn && accountPhases.get(accountId) !== 'login-required' && looksLikeAuthPrompt(text)) {
+      setAccountStatus(accountId, 'connecting', 'The server is asking you to log in or register. Type /login <password> or /register <password> <password> in Chat.', 'login-required');
+    }
   });
   bot.on('kicked', reason => {
     if (!isCurrentSession()) return;
@@ -885,7 +893,7 @@ function handleIpc(channel, listener) {
 function registerIpc() {
   handleIpc('accounts:list', async () => {
     const accounts = await readAccounts();
-    return accounts.map(account => toPublicAccount(account, accountStatuses.get(account.id) || 'offline'));
+    return accounts.map(account => toPublicAccount(account, accountStatuses.get(account.id) || 'offline', accountPhases.get(account.id)));
   });
   handleIpc('accounts:add', async (_event, input) => {
     const fields = parseNewAccountInput(input);
@@ -912,7 +920,7 @@ function registerIpc() {
       return next;
     });
     const saved = updated.find(account => account.id === accountId);
-    return toPublicAccount(saved, accountStatuses.get(accountId) || 'offline');
+    return toPublicAccount(saved, accountStatuses.get(accountId) || 'offline', accountPhases.get(accountId));
   });
   handleIpc('accounts:set-discord-webhook', async (_event, id, rawWebhook) => {
     const accountId = String(id || '');
@@ -943,6 +951,7 @@ function registerIpc() {
       await stopBot(accountId);
       await accountStore.update(accounts => accounts.filter(account => account.id !== accountId));
       accountStatuses.delete(accountId);
+      accountPhases.delete(accountId);
       chatHistory.delete(accountId);
       await fs.rm(authCacheDir(accountId), { recursive: true, force: true });
       return true;
@@ -970,6 +979,7 @@ function registerIpc() {
     if (!message || message.length > 256 || /[\r\n]/.test(message)) throw new Error('Chat message must be 1–256 characters on one line.');
     const session = sessions.get(id);
     if (!session || !['online', 'connecting', 'recovering'].includes(session.status)) throw new Error('This bot is not connected.');
+    if (!canChatInPhase(session.status, accountPhases.get(id))) throw new Error('The server has not accepted this connection yet. Try again in a moment.');
     // Login/auth plugins (/login, /register) are answered before the world spawn, so chat
     // is allowed as soon as the server accepted the connection, not only once spawned.
     if (!session.loggedIn) throw new Error('The server has not accepted this connection yet. Try again in a moment.');
