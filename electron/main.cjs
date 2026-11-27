@@ -690,25 +690,31 @@ function clearReconnect(accountId, resetAttempts = false) {
   if (resetAttempts) reconnectAttempts.delete(accountId);
 }
 
-function scheduleReconnect(accountId) {
+async function scheduleReconnect(accountId) {
   if (!sessionLifecycle.canStart() || reconnectTimers.has(accountId) || sessions.has(accountId)) return;
+  let connection;
+  try { connection = (await profileSettingsStore.get(accountId)).connection; }
+  catch { connection = { autoReconnect: true, reconnectDelaySeconds: 5, maxReconnectAttempts: MAX_RECONNECT_ATTEMPTS }; }
+  if (connection.autoReconnect === false) {
+    reconnectAttempts.delete(accountId);
+    setAccountStatus(accountId, 'offline', 'Disconnected; automatic reconnect is disabled for this character.');
+    return;
+  }
+  const maxAttempts = Math.max(0, Math.min(20, Number(connection.maxReconnectAttempts ?? MAX_RECONNECT_ATTEMPTS)));
   const attempts = reconnectAttempts.get(accountId) || 0;
-  if (attempts >= MAX_RECONNECT_ATTEMPTS) {
+  if (attempts >= maxAttempts) {
     setAccountStatus(accountId, 'error', 'Reconnect limit reached. Start the bot manually to try again.');
     reconnectAttempts.delete(accountId);
     return;
   }
-
   const nextAttempt = attempts + 1;
-  const delay = Math.min(RECONNECT_BASE_DELAY_MS * (2 ** (nextAttempt - 1)), RECONNECT_MAX_DELAY_MS);
+  const baseDelay = Math.max(1, Math.min(300, Number(connection.reconnectDelaySeconds) || 5)) * 1000;
+  const delay = Math.min(baseDelay * (2 ** (nextAttempt - 1)), RECONNECT_MAX_DELAY_MS);
   reconnectAttempts.set(accountId, nextAttempt);
-  setAccountStatus(accountId, 'connecting', `Connection lost. Retry ${nextAttempt}/${MAX_RECONNECT_ATTEMPTS} in ${Math.ceil(delay / 1000)}s`);
-
+  setAccountStatus(accountId, 'connecting', `Connection lost. Retry ${nextAttempt}/${maxAttempts} in ${Math.ceil(delay / 1000)}s`);
   const timer = setTimeout(() => {
     reconnectTimers.delete(accountId);
-    startBot(accountId).catch(error => {
-      setAccountStatus(accountId, 'error', error.message || String(error));
-    });
+    startBot(accountId).catch(error => setAccountStatus(accountId, 'error', error.message || String(error)));
   }, delay);
   reconnectTimers.set(accountId, timer);
 }
@@ -748,6 +754,7 @@ async function startBotInternal(accountId, isCancelled) {
   if (sessions.has(accountId)) return { started: true, alreadyRunning: true };
   setAccountStatus(accountId, 'connecting', offlineAccount ? 'Connecting with offline player name ' + account.username : 'Starting Microsoft device-code authentication');
 
+  const characterSettings = await profileSettingsStore.get(accountId);
   let bot;
   try {
     bot = mineflayer.createBot(buildBotOptions(account, {
@@ -767,7 +774,6 @@ async function startBotInternal(accountId, isCancelled) {
     throw error;
   }
 
-  const characterSettings = await profileSettingsStore.get(accountId);
   const automation = createAutomationRuntime({
     bot,
     settings: characterSettings,
@@ -849,7 +855,6 @@ async function startBotInternal(accountId, isCancelled) {
     session.kicked = true;
     automation.dispose();
     session.connectionFailed = true;
-    automation.dispose();
     session.status = 'error';
     cancelRtpDiscovery(accountId);
     stopDiscovery(accountId, 'Server kicked this bot; discovery stopped');
@@ -858,6 +863,7 @@ async function startBotInternal(accountId, isCancelled) {
   });
   bot.on('error', error => {
     if (!isCurrentSession()) return;
+    automation.dispose();
     session.connectionFailed = true;
     session.status = 'error';
     cancelRtpDiscovery(accountId);
