@@ -193,6 +193,8 @@ describe('chat before the world spawn (login plugins)', () => {
     expect(await call('accounts:secret:status', account.id)).toMatchObject({ configured: true, encryptionAvailable: true });
     const raw = await (await import('node:fs/promises')).readFile(join(userData, 'profile-secrets.json'), 'utf8');
     expect(raw).not.toContain('private-server-password');
+    const accountJson = await (await import('node:fs/promises')).readFile(join(userData, 'accounts.json'), 'utf8');
+    expect(accountJson).not.toContain('private-server-password');
     const copy = await call('accounts:duplicate', account.id);
     expect(copy.id).not.toBe(account.id);
     expect((await call('accounts:settings:get', copy.id)).automation.antiAfk).toBe(true);
