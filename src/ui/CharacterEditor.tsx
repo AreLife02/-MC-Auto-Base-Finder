@@ -2,6 +2,26 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 type Tab = 'general' | 'login' | 'automation' | 'connection' | 'notifications' | 'advanced';
 type Props = { account?: AccountProfile; onClose: () => void; onSaved: (account: AccountProfile) => void };
+const TOGGLE_HINTS: Record<string, string> = {
+  'Otomatik giriş': 'Sunucu giriş isterse şifrelenmiş şifreyle tek bir komut gönderir.',
+  'Otomatik kayıt': 'Sunucu kayıt isterse şifrelenmiş şifreyle tek bir komut gönderir.',
+  'Giriş komutlarını yavaşlat': 'Sunucu komutları çok hızlı gelince reddediyorsa aç.',
+  'Zamanlanmış AFK komutları': 'Ek AFK komutlarını belirli aralıkla gönderir.',
+  'Hareketli Anti-AFK (kısa rastgele hareket)': 'Yalnızca boştayken kısa hareket eder; keşif, RTP ve ölümde durur. Birçok sunucu bunu yasaklar, kuralları kontrol et.',
+  'Otomatik yemek yeme': 'Açlık düşünce envanterdeki yiyeceği yer.',
+  'Otomatik tıklayıcı (kol sallama)': 'Belirli aralıkla kolunu sallar; blok kırmaz, eşya kullanmaz.',
+  'Otomatik komut': 'Komut listesini belirli aralıkla sırayla gönderir.',
+  'Yapay zekâ ile cevap ver': 'Bu sürümde yapay zekâ bağlantısı yok, bu seçenek etkisizdir.',
+  'Otomatik yeniden bağlan': 'Bot düşerse belirlenen gecikmeyle yeniden bağlanır.',
+  'Otomatik yeniden doğ': 'Bot ölürse yeniden doğmayı dener.',
+  'Düşük güç modu': 'Daha az kaynak kullanmak için tasarlandı; etkisi henüz doğrulanmadı.',
+  'Çevrimdışı kalınca 60 saniye sonra bildir': 'Bot 60 saniye bağlı değilse bildirim kaydı oluşturur.',
+  'Can düşünce bildir': 'Can eşiğin veya altına düşünce bildirir.',
+  'Özel mesaj gelince bildir (Java)': 'Mesajın içeriği bildirime kopyalanmaz.',
+  'Oyuncu yaklaşınca bildir (Java)': 'Yaklaşma mesafesi 8 bloktur.',
+  'Oyuncu yaklaşınca botu güvenli durdur': 'Açıksa botun otomatik keşfi de durur.',
+  'Doğrulama / CAPTCHA geldiğinde durdur ve haber ver': 'Sunucu kod isterse otomasyon durur ve sana haber verilir. Hiçbir şey otomatik cevaplanmaz.'
+};
 const freshSettings = (): CharacterSettings => ({
   version: 1,
   login: { autoLogin: false, loginCommand: '/login {password}', autoRegister: false, registerCommand: '/register {password} {password}', transferMode: 'none', transferCommand: '', secondMenuTarget: '', commandDelayMs: 1500, slowLogin: true, extraAfkCommands: [] },
@@ -23,6 +43,7 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
   const [passwordConfigured, setPasswordConfigured] = useState(false);
   const [clearPassword, setClearPassword] = useState(false);
   const [passwordEncryptionAvailable, setPasswordEncryptionAvailable] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [settings, setSettings] = useState<CharacterSettings>(freshSettings);
   const [settingsLoaded, setSettingsLoaded] = useState(!account);
   const [saving, setSaving] = useState(false);
@@ -57,7 +78,7 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
       if (!account) newlyCreatedId = saved.id;
       await window.mcFinder.setProfileSettings(saved.id, settings);
       if (password) {
-        if (account && !passwordEncryptionAvailable) throw new Error('Windows secure storage is unavailable. The server password was not saved.');
+        if (account && !passwordEncryptionAvailable) throw new Error('Windows güvenli depolama kullanılamıyor. Sunucu şifresi kaydedilmedi.');
         await window.mcFinder.setProfileServerPassword(saved.id, password);
       } else if (clearPassword) {
         await window.mcFinder.setProfileServerPassword(saved.id, '');
@@ -68,77 +89,77 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally { setSaving(false); }
   }
-  const field = (label: string, value: string | number, onChange: (value: string) => void, placeholder = '') =>
-    <label className="editor-field"><span>{label}</span><input value={String(value)} onChange={event => onChange(event.target.value)} placeholder={placeholder}/></label>;
+  const field = (label: string, value: string | number, onChange: (value: string) => void, placeholder = '', hint = '') =>
+    <label className="editor-field"><span>{label}</span><input value={String(value)} onChange={event => onChange(event.target.value)} placeholder={placeholder}/>{hint && <small className="editor-hint">{hint}</small>}</label>;
   const toggle = (label: string, checked: boolean, onChange: (value: boolean) => void) =>
-    <label className="editor-toggle"><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)}/><span>{label}</span></label>;
+    <label className="editor-toggle"><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)}/><span className="editor-toggle-text"><span>{label}</span>{TOGGLE_HINTS[label] && <small className="editor-hint">{TOGGLE_HINTS[label]}</small>}</span></label>;
 
   return <div className="modal-backdrop"><form className="modal character-editor" onSubmit={save}>
-    <div className="eyebrow">CHARACTER PROFILE</div>
-    <h2>{account ? 'Edit character' : 'Create character'}</h2>
+    <div className="eyebrow">BOT PROFİLİ</div>
+    <h2>{account ? 'Botu düzenle' : 'Yeni bot ekle'}</h2>
     <div className="type-switch small editor-tabs">
-      {(['general','login','automation','connection','notifications','advanced'] as Tab[]).map(item => <button type="button" key={item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}>{({ general: 'General', login: 'Login & transfer', automation: 'Automation', connection: 'Connection', notifications: 'Notifications', advanced: 'Advanced' } as Record<Tab,string>)[item]}</button>)}
+      {(['general','login','automation','connection','notifications','advanced'] as Tab[]).map(item => <button type="button" key={item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}>{({ general: 'Genel', login: 'Giriş ve geçiş', automation: 'Modüller', connection: 'Bağlantı', notifications: 'Bildirimler', advanced: 'Gelişmiş' } as Record<Tab,string>)[item]}</button>)}
     </div>
     {tab === 'general' && <div className="editor-grid">
-      {field('Character name', name, setName, 'My bot')}
-      <label className="editor-field"><span>Login type</span><select value={authType} onChange={event => setAuthType(event.target.value as 'offline' | 'microsoft')}><option value="offline">Offline account</option><option value="microsoft">Microsoft account</option></select></label>
-      {authType === 'offline' && field('Minecraft username', username, setUsername, 'PlayerName')}
-      {field('Server address', host, setHost, 'play.example.net')}
+      {field('Botun adı', name, setName, 'Botum')}
+      <div className="editor-field"><span>Giriş türü</span><div className="type-switch">{(['offline', 'microsoft'] as const).map(kind => <button type="button" key={kind} className={authType === kind ? 'active' : ''} onClick={() => setAuthType(kind)}>{authType === kind ? '✓ ' : ''}{kind === 'offline' ? 'Sadece kullanıcı adı' : 'Microsoft'}</button>)}</div><small className="editor-hint">{authType === 'offline' ? 'Korsan / çevrimdışı sunucular için. Sadece bir ad yaz.' : 'Resmi Microsoft cihaz kodu ile giriş yapılır.'}</small></div>
+      {authType === 'offline' && field('Minecraft kullanıcı adı', username, setUsername, 'OyuncuAdi')}
+      {field('Sunucu adresi', host, setHost, 'play.ornek.net')}
       {field('Port', port, setPort, '25565')}
-      {field('Minecraft version', version, setVersion, '1.21.11')}
-      {authType === 'microsoft' && <p className="bot-safety-note editor-wide">Microsoft sign-in uses the official device-code flow. Do not enter your Microsoft password here.</p>}
-      <label className="editor-field editor-wide"><span>Server password (optional, separate from Microsoft account)</span><input type="password" value={password} onChange={event => { setPassword(event.target.value); setClearPassword(false); }} autoComplete="new-password" placeholder={passwordConfigured ? 'Saved securely — enter a new value to replace' : 'Enter server login password'}/>{passwordConfigured && <button type="button" className="mini-button stop" onClick={() => { setPassword(''); setClearPassword(true); }}>Clear saved password</button>}</label>
-      <p className="bot-safety-note editor-wide">{passwordConfigured ? 'A server password is saved in the encrypted local vault.' : 'No server password saved.'} {account ? (passwordEncryptionAvailable ? 'Windows secure storage is available.' : 'Secure storage is unavailable; password saving is disabled.') : 'Secure storage is checked securely when you save a password.'}</p>
+      {field('Minecraft sürümü', version, setVersion, '1.21.11')}
+      {authType === 'microsoft' && <p className="bot-safety-note editor-wide">Microsoft girişi resmi cihaz kodu ile yapılır. Microsoft şifreni buraya yazma.</p>}
+      <label className="editor-field editor-wide"><span>Sunucudaki /login şifren (Microsoft şifren değil)</span><input type={showPassword ? 'text' : 'password'} value={password} onChange={event => { setPassword(event.target.value); setClearPassword(false); }} autoComplete="new-password" placeholder={passwordConfigured ? 'Güvenle kayıtlı — değiştirmek için yenisini yaz' : 'İsteğe bağlı sunucu şifresi'}/><button type="button" className="mini-button" onClick={() => setShowPassword(value => !value)}>{showPassword ? 'Gizle' : 'Göster'}</button>{passwordConfigured && <button type="button" className="mini-button stop" onClick={() => { setPassword(''); setClearPassword(true); }}>Kayıtlı şifreyi sil</button>}</label>
+      <p className="bot-safety-note editor-wide">{passwordConfigured ? 'Şifre bu cihazda şifreli saklanır.' : 'Kayıtlı şifre yok.'} {account ? (passwordEncryptionAvailable ? 'Windows güvenli depolama kullanılabilir.' : 'Güvenli depolama kullanılamıyor; şifre kaydı kapalı.') : 'Şifre kaydederken güvenli depolama denetlenir.'} Otomatik giriş/kayıt açıksa Minecraft sunucusuna gönderilir.</p>
     </div>}
     {tab === 'login' && <div className="editor-grid">
-      {toggle('Automatic login', settings.login.autoLogin, value => patch('login', { autoLogin: value }))}
-      {field('Login command template', settings.login.loginCommand, value => patch('login', { loginCommand: value }))}
-      {toggle('Automatic registration', settings.login.autoRegister, value => patch('login', { autoRegister: value }))}
-      {field('Register command template', settings.login.registerCommand, value => patch('login', { registerCommand: value }))}
-      <p className="bot-safety-note editor-wide">When enabled, matching login/register prompts trigger one server command using the encrypted character password. Verification and CAPTCHA are never automated.</p>
-      <label className="editor-field"><span>Server transfer</span><select value={settings.login.transferMode} onChange={event => patch('login', { transferMode: event.target.value as CharacterSettings['login']['transferMode'] })}><option value="none">Disabled</option><option value="command">Command</option><option value="gui">Menu / GUI (not active)</option></select></label>
-      {field('Transfer command', settings.login.transferCommand, value => patch('login', { transferCommand: value }), '/skyblock')}
-      {field('Second menu target', settings.login.secondMenuTarget, value => patch('login', { secondMenuTarget: value }))}
-      {field('Command delay (ms)', settings.login.commandDelayMs, value => patch('login', { commandDelayMs: Number(value) }))}
-      {toggle('Slow down login commands', settings.login.slowLogin, value => patch('login', { slowLogin: value }))}
-      <label className="editor-field editor-wide"><span>Extra AFK commands (one per line)</span><textarea rows={4} value={settings.login.extraAfkCommands.join('\n')} onChange={event => patch('login', { extraAfkCommands: event.target.value.split('\n').slice(0,20) })}/></label>
+      {toggle('Otomatik giriş', settings.login.autoLogin, value => patch('login', { autoLogin: value }))}
+      {field('Giriş komutu şablonu', settings.login.loginCommand, value => patch('login', { loginCommand: value }))}
+      {toggle('Otomatik kayıt', settings.login.autoRegister, value => patch('login', { autoRegister: value }))}
+      {field('Kayıt komutu şablonu', settings.login.registerCommand, value => patch('login', { registerCommand: value }))}
+      <p className="bot-safety-note editor-wide">Doğrulama ve CAPTCHA hiçbir zaman otomatik çözülmez.</p>
+      <div className="editor-field editor-wide"><span>Sunucuya geçiş yöntemi</span><div className="type-switch">{([['none', 'Kapalı'], ['command', 'Komut ile'], ['gui', 'Menü / GUI (aktif değil)']] as const).map(([mode, text]) => <button type="button" key={mode} className={settings.login.transferMode === mode ? 'active' : ''} onClick={() => patch('login', { transferMode: mode })}>{text}</button>)}</div></div>
+      {field('Sunucuya geçiş komutu (ör. /skyblock)', settings.login.transferCommand, value => patch('login', { transferCommand: value }), '/skyblock', 'Boş bırakırsan komut gönderilmez. Komut, giriş tamamlandıktan sonra gönderilir.')}
+      {field('İkinci menü hedefi', settings.login.secondMenuTarget, value => patch('login', { secondMenuTarget: value }))}
+      {field('Komut gecikmesi (ms)', settings.login.commandDelayMs, value => patch('login', { commandDelayMs: Number(value) }))}
+      {toggle('Giriş komutlarını yavaşlat', settings.login.slowLogin, value => patch('login', { slowLogin: value }))}
+      <label className="editor-field editor-wide"><span>Ek AFK komutları (satır satır)</span><textarea rows={4} value={settings.login.extraAfkCommands.join('\n')} onChange={event => patch('login', { extraAfkCommands: event.target.value.split('\n').slice(0,20) })}/></label>
     </div>}
     {tab === 'automation' && <div className="editor-grid">
-      {toggle('Scheduled AFK commands', settings.automation.antiAfk, value => patch('automation', { antiAfk: value }))}
-      {toggle('Movement Anti-AFK (short random movements)', settings.automation.movementAntiAfk, value => patch('automation', { movementAntiAfk: value }))}
-      {field('Movement interval (seconds, 15–300)', settings.automation.movementAntiAfkIntervalSeconds, value => patch('automation', { movementAntiAfkIntervalSeconds: Number(value) }))}
-      {field('Movement duration (ms, 300–1500)', settings.automation.movementAntiAfkDurationMs, value => patch('automation', { movementAntiAfkDurationMs: Number(value) }))}
-      {field('AFK command interval (seconds)', settings.automation.antiAfkIntervalSeconds, value => patch('automation', { antiAfkIntervalSeconds: Number(value) }))}
-      {toggle('Automatic eating', settings.automation.autoEat, value => patch('automation', { autoEat: value }))}
-      {toggle('Arm-swing clicker (no block breaking / item use)', settings.automation.autoClicker, value => patch('automation', { autoClicker: value }))}
-      {toggle('Automatic commands', settings.automation.autoCommands, value => patch('automation', { autoCommands: value }))}
-      {toggle('AI chat replies (off by default)', settings.automation.aiChat, value => patch('automation', { aiChat: value }))}
-      <p className="bot-safety-note editor-wide">Movement Anti-AFK makes brief random directional movements only while idle; it pauses during exploration, RTP, death and disconnect. AFK commands, auto-eating and arm swings run only while this character is spawned. AFK commands use the commands configured on the Login & transfer tab. AI chat has no API integration and remains inactive.</p>
+      {toggle('Zamanlanmış AFK komutları', settings.automation.antiAfk, value => patch('automation', { antiAfk: value }))}
+      {toggle('Hareketli Anti-AFK (kısa rastgele hareket)', settings.automation.movementAntiAfk, value => patch('automation', { movementAntiAfk: value }))}
+      {field('Hareket aralığı (saniye, 15–300)', settings.automation.movementAntiAfkIntervalSeconds, value => patch('automation', { movementAntiAfkIntervalSeconds: Number(value) }))}
+      {field('Hareket süresi (ms, 300–1500)', settings.automation.movementAntiAfkDurationMs, value => patch('automation', { movementAntiAfkDurationMs: Number(value) }))}
+      {field('AFK komut aralığı (saniye)', settings.automation.antiAfkIntervalSeconds, value => patch('automation', { antiAfkIntervalSeconds: Number(value) }))}
+      {toggle('Otomatik yemek yeme', settings.automation.autoEat, value => patch('automation', { autoEat: value }))}
+      {toggle('Otomatik tıklayıcı (kol sallama)', settings.automation.autoClicker, value => patch('automation', { autoClicker: value }))}
+      {toggle('Otomatik komut', settings.automation.autoCommands, value => patch('automation', { autoCommands: value }))}
+      {toggle('Yapay zekâ ile cevap ver', settings.automation.aiChat, value => patch('automation', { aiChat: value }))}
+      <p className="bot-safety-note editor-wide">Modüller yalnızca bot oyundayken çalışır. AFK komutları “Giriş ve geçiş” sekmesindeki listeyi kullanır.</p>
     </div>}
     {tab === 'connection' && <div className="editor-grid">
-      {toggle('Automatic reconnect', settings.connection.autoReconnect, value => patch('connection', { autoReconnect: value }))}
-      {toggle('Automatic respawn', settings.connection.autoRespawn, value => patch('connection', { autoRespawn: value }))}
-      {field('Reconnect delay (seconds)', settings.connection.reconnectDelaySeconds, value => patch('connection', { reconnectDelaySeconds: Number(value) }))}
-      {field('Maximum reconnect attempts', settings.connection.maxReconnectAttempts, value => patch('connection', { maxReconnectAttempts: Number(value) }))}
-      {toggle('Low-power mode', settings.connection.lowPowerMode, value => patch('connection', { lowPowerMode: value }))}
-      <p className="bot-safety-note editor-wide">Reconnect delay, retry limit and enable/disable are applied independently to this character.</p>
+      {toggle('Otomatik yeniden bağlan', settings.connection.autoReconnect, value => patch('connection', { autoReconnect: value }))}
+      {toggle('Otomatik yeniden doğ', settings.connection.autoRespawn, value => patch('connection', { autoRespawn: value }))}
+      {field('Yeniden bağlanma gecikmesi (saniye)', settings.connection.reconnectDelaySeconds, value => patch('connection', { reconnectDelaySeconds: Number(value) }))}
+      {field('En fazla yeniden bağlanma denemesi', settings.connection.maxReconnectAttempts, value => patch('connection', { maxReconnectAttempts: Number(value) }))}
+      {toggle('Düşük güç modu', settings.connection.lowPowerMode, value => patch('connection', { lowPowerMode: value }))}
+      <p className="bot-safety-note editor-wide">Bu ayarlar yalnızca bu bota uygulanır.</p>
     </div>}
     {tab === 'notifications' && <div className="editor-grid">
-      {toggle('Notify after 60 seconds offline', settings.notifications.offlineAfter60Seconds, value => patch('notifications', { offlineAfter60Seconds: value }))}
-      {toggle('Notify on low health', settings.notifications.lowHealth, value => patch('notifications', { lowHealth: value }))}
-      {field('Low health threshold', settings.notifications.lowHealthThreshold, value => patch('notifications', { lowHealthThreshold: Number(value) }))}
-      {toggle('Notify on private message (Java)', settings.notifications.privateMessage, value => patch('notifications', { privateMessage: value }))}
-      {toggle('Notify when a player approaches (Java)', settings.notifications.nearbyPlayer, value => patch('notifications', { nearbyPlayer: value }))}
-      {toggle('Pause on verification / CAPTCHA', settings.notifications.pauseOnVerification, value => patch('notifications', { pauseOnVerification: value }))}
-      {toggle('Stop when a player approaches', settings.notifications.stopWhenPlayerNearby, value => patch('notifications', { stopWhenPlayerNearby: value }))}
-      <p className="bot-safety-note editor-wide">Low-health, private-message, nearby-player and 60-second offline alerts are recorded locally. Nearby-player detection uses an 8-block range; enabling the stop option also stops this character's automatic exploration.</p>
+      {toggle('Çevrimdışı kalınca 60 saniye sonra bildir', settings.notifications.offlineAfter60Seconds, value => patch('notifications', { offlineAfter60Seconds: value }))}
+      {toggle('Can düşünce bildir', settings.notifications.lowHealth, value => patch('notifications', { lowHealth: value }))}
+      {field('Can eşiği', settings.notifications.lowHealthThreshold, value => patch('notifications', { lowHealthThreshold: Number(value) }))}
+      {toggle('Özel mesaj gelince bildir (Java)', settings.notifications.privateMessage, value => patch('notifications', { privateMessage: value }))}
+      {toggle('Oyuncu yaklaşınca bildir (Java)', settings.notifications.nearbyPlayer, value => patch('notifications', { nearbyPlayer: value }))}
+      {toggle('Doğrulama / CAPTCHA geldiğinde durdur ve haber ver', settings.notifications.pauseOnVerification, value => patch('notifications', { pauseOnVerification: value }))}
+      {toggle('Oyuncu yaklaşınca botu güvenli durdur', settings.notifications.stopWhenPlayerNearby, value => patch('notifications', { stopWhenPlayerNearby: value }))}
+      <p className="bot-safety-note editor-wide">Bu bildirimler yerel olarak kaydedilir.</p>
     </div>}
     {tab === 'advanced' && <div className="editor-grid">
-      {field('Bot group', settings.advanced.group, value => patch('advanced', { group: value }))}
-      {field('Notes', settings.advanced.notes, value => patch('advanced', { notes: value }))}
-      <p className="bot-safety-note editor-wide">Character settings are stored separately from accounts.json and can be changed without affecting other profiles.</p>
+      {field('Bot grubu', settings.advanced.group, value => patch('advanced', { group: value }))}
+      {field('Notlar', settings.advanced.notes, value => patch('advanced', { notes: value }))}
+      <p className="bot-safety-note editor-wide">Bot ayarları diğer botlardan bağımsız saklanır.</p>
     </div>}
     {error && <div className="error-banner">{error}</div>}
-    <div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose} disabled={saving}>Cancel</button><button className="primary-button" disabled={saving || !settingsLoaded}>{saving ? 'Saving…' : !settingsLoaded ? 'Loading…' : 'Save character'}</button></div>
+    <div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose} disabled={saving}>İptal</button><button className="primary-button" disabled={saving || !settingsLoaded}>{saving ? 'Kaydediliyor…' : !settingsLoaded ? 'Yükleniyor…' : 'Botu kaydet'}</button></div>
   </form></div>;
 }
