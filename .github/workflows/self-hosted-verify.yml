@@ -1,0 +1,40 @@
+name: Self-hosted verification (manual)
+
+# Runs on a runner you install on your own Windows PC, so it does not use
+# GitHub-hosted runner minutes. Start it from the Actions tab -> "Run workflow".
+# Until a self-hosted runner is registered, the job simply stays queued.
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_installer:
+        description: Also build the Windows NSIS installer
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify on self-hosted Windows runner
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify (install, typecheck, tests, build)
+        if: ${{ !inputs.build_installer }}
+        run: npm run verify
+      - name: Verify and build installer
+        if: ${{ inputs.build_installer }}
+        run: npm run verify -- --dist
+      - name: Keep verification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-report
+          path: verify-report.txt
+          if-no-files-found: ignore
