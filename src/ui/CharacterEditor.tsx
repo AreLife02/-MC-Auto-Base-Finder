@@ -44,7 +44,7 @@ export default function CharacterEditor({ account, onClose, onSaved }: Props) {
     return () => { active = false; };
   }, [account?.id]);
 
-  function patch<K extends keyof CharacterSettings>(section: K, value: Partial<CharacterSettings[K]>) {
+  function patch<K extends Exclude<keyof CharacterSettings, 'version'>>(section: K, value: Partial<CharacterSettings[K]>) {
     setSettings(current => ({ ...current, [section]: { ...current[section], ...value } } as CharacterSettings));
   }
   async function save(event: FormEvent) {
