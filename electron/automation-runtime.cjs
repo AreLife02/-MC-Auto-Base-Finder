@@ -9,6 +9,8 @@ const FOOD_NAMES = new Set([
 const VERIFY_PATTERN = /captcha|verification|verify\s+(you|yourself)|doğrula|dogrula|güvenlik kodu|guvenlik kodu/i;
 const REGISTER_PATTERN = /register|\/reg\b|kay[ıi]t\s+ol|kay[ıi]t\s+yap/i;
 const LOGIN_PATTERN = /login|log\s*in|\/log(?:in)?\b|\/l\b|giri[sş]\s+yap|[şs]ifre/i;
+const AUTH_SUCCESS_PATTERN = /(?<!not\s)(?:successfully\s+(?:logged\s*in|registered|authenticated)|(?<!not\s)logged\s*in|login\s+successful|registration\s+successful|ba[şs]ar[ıi]yla\s+(?:giri[şs]|kay[ıi]t)|giri[şs]\s+ba[şs]ar[ıi]l[ıi]|kay[ıi]t\s+ba[şs]ar[ıi]l[ıi])/i;
+const AUTH_FAILURE_PATTERN = /(?:incorrect|wrong|invalid)\s+password|password\s+(?:is\s+)?(?:incorrect|wrong|invalid)|login\s+failed|[şs]ifre\s+(?:yanl[ıi][şs]|hatal[ıi]|geçersiz|gecersiz)|yanl[ıi][şs]\s+[şs]ifre/i;
 
 function renderSecretCommand(template, password) {
   if (typeof template !== 'string' || !template.trim() || typeof password !== 'string' || !password) return '';

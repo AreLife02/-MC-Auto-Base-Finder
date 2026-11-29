@@ -43,7 +43,9 @@ describe('per-character settings', () => {
       const store = createProfileSettingsStore(join(dir, 'profiles.json'));
       await store.set('11111111-1111-4111-8111-111111111111', { automation: { antiAfk: true } });
       const raw = await readFile(join(dir, 'profiles.json'), 'utf8');
-      expect(raw).not.toContain('password');
+      // Command templates intentionally contain the literal placeholder {password};
+      // what must never be stored is a password value or field.
+      expect(raw.replace(/\{password\}/g, '')).not.toMatch(/password|secret|token/i);
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
 });
