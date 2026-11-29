@@ -188,3 +188,10 @@ The new runtime tests have been committed but have not been executed in this edi
 
 - [x] Distinguish the authentication command being sent from server-confirmed login/registration success; detect common server success and invalid-password responses without logging credentials.
 - [x] Allow the stop-on-nearby-player option to monitor proximity even when the separate nearby-player notification toggle is off.
+
+
+## Product decisions — 2026-11-29
+
+- Per-server persistent rules-consent gate and a separate consent for movement Anti-AFK were considered and **dropped by the project owner**; they will not be implemented. The existing one-time confirmation dialogs are unchanged.
+- [x] Turkish step-by-step usage guide: `docs/KULLANIM.md` (not yet validated against a clean Windows 11 install).
+- CI (GitHub Actions, run 46210869155 on `9c15580`): typecheck, tests, renderer build and Windows NSIS packaging passed. This does not verify installation on Windows 11 or any live-server behavior.
