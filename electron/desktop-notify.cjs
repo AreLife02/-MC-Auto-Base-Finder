@@ -9,7 +9,7 @@ function shouldNotify(event) {
 }
 
 function createDesktopNotifier({ NotificationClass, onClick, now = () => Date.now() }) {
-  let lastShownAt = 0;
+  let lastShownAt = Number.NEGATIVE_INFINITY;
   const seen = new Set();
   return function notify(event) {
     try {
