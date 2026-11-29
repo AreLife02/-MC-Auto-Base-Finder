@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, shell, clipboard, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, clipboard, safeStorage, Notification } = require('electron');
+const { createDesktopNotifier } = require('./desktop-notify.cjs');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
@@ -648,10 +649,16 @@ async function sendDiscordNotification(event) {
   }
 }
 
+const desktopNotify = createDesktopNotifier({
+  NotificationClass: Notification,
+  onClick: () => { if (mainWindow && !mainWindow.isDestroyed()) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); } }
+});
+
 function recordEvent(event) {
   eventStore.append(event).then(saved => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('app:event', saved);
     sendDiscordNotification(saved).catch(() => {});
+    desktopNotify(saved);
   }).catch(() => {});
 }
 

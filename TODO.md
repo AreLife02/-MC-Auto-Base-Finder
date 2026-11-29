@@ -195,3 +195,35 @@ The new runtime tests have been committed but have not been executed in this edi
 - Per-server persistent rules-consent gate and a separate consent for movement Anti-AFK were considered and **dropped by the project owner**; they will not be implemented. The existing one-time confirmation dialogs are unchanged.
 - [x] Turkish step-by-step usage guide: `docs/KULLANIM.md` (not yet validated against a clean Windows 11 install).
 - CI (GitHub Actions, run 46210869155 on `9c15580`): typecheck, tests, renderer build and Windows NSIS packaging passed. This does not verify installation on Windows 11 or any live-server behavior.
+
+
+## Consolidated roadmap — 2026-11-29 (owner requests + research)
+
+Research sources used for ideas only (no code copied): PathSeeker, StashHunter, MC AFK (Google Play). Krypton, Minecraft-Base-Finder, EasyAFK and Block ESP could not be opened in the research session and are NOT reflected here.
+
+### Wave 1 — unattended use
+- [~] Windows desktop notifications for found targets, region alerts and errors (`electron/desktop-notify.cjs`; unit-tested with a fake Notification; real Windows toast unverified)
+- [ ] Search status panel (current RTP count, areas scanned, targets found, last error)
+- [ ] Stall protection: stop search and notify after repeated RTP failures or long inactivity
+- [ ] Search limits: maximum RTP count and maximum duration
+
+### Wave 2 — target management
+- [ ] Copy-coordinates button per target
+- [ ] Target export (CSV/JSON) and delete (single/bulk)
+- [ ] Notification test button (desktop + Discord)
+- [ ] Mark targets as checked / empty / important; sort and filter by score
+- [ ] Prevent RTP from revisiting already-scanned coordinates
+- [ ] Verify one notification per target (no repeats)
+- [ ] Data backup and restore (single file); diagnostics report export
+
+### Wave 3 — detection quality (heuristic, adjustable, never claimed as certain)
+- [ ] Natural-structure filter (dungeon, mineshaft, village, stronghold spawners/chests are not bases)
+- [ ] Activated spawner / stacked minecart hints from entities already loaded by the client
+- [ ] Entity clusters (item frames, armor stands, minecarts, mobs) as a score input
+- [ ] Unnatural blocks (lone signs, broken portals, artificial light)
+- [ ] New vs old chunk heuristic (needs live-server accuracy testing)
+
+### Wave 4 — comfort
+- [ ] Automatic SRV port lookup; plain-language disconnect reasons
+- [ ] Verify what low-power mode actually does; stream chat only while the console is open
+- [ ] Turkish/English language switch; first-run guide; resume after crash
