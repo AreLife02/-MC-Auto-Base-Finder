@@ -9,7 +9,7 @@ function defaults() {
   return {
     version: SETTINGS_VERSION,
     login: { autoLogin: false, loginCommand: '/login {password}', autoRegister: false, registerCommand: '/register {password} {password}', transferMode: 'none', transferCommand: '', secondMenuTarget: '', commandDelayMs: 1500, slowLogin: true, extraAfkCommands: [] },
-    automation: { antiAfk: false, antiAfkIntervalSeconds: 45, autoEat: false, autoClicker: false, autoCommands: false, aiChat: false },
+    automation: { antiAfk: false, antiAfkIntervalSeconds: 45, autoEat: false, autoClicker: false, autoCommands: false, aiChat: false, movementAntiAfk: false, movementAntiAfkIntervalSeconds: 60, movementAntiAfkDurationMs: 700 },
     connection: { autoReconnect: true, autoRespawn: false, reconnectDelaySeconds: 5, maxReconnectAttempts: 5, lowPowerMode: false, customOptions: {} },
     notifications: { offlineAfter60Seconds: true, lowHealth: false, lowHealthThreshold: 6, privateMessage: false, nearbyPlayer: false, pauseOnVerification: true, stopWhenPlayerNearby: false },
     advanced: { group: 'Default', notes: '' }
@@ -55,7 +55,8 @@ function normalizeProfileSettings(input) {
     },
     automation: {
       antiAfk: bool(automation.antiAfk, false), antiAfkIntervalSeconds: integer(automation.antiAfkIntervalSeconds, 10, 600, 45, 'Anti-AFK interval'),
-      autoEat: bool(automation.autoEat, false), autoClicker: bool(automation.autoClicker, false), autoCommands: bool(automation.autoCommands, false), aiChat: bool(automation.aiChat, false)
+      autoEat: bool(automation.autoEat, false), autoClicker: bool(automation.autoClicker, false), autoCommands: bool(automation.autoCommands, false), aiChat: bool(automation.aiChat, false),
+      movementAntiAfk: bool(automation.movementAntiAfk, false), movementAntiAfkIntervalSeconds: integer(automation.movementAntiAfkIntervalSeconds, 15, 300, 60, 'Movement Anti-AFK interval'), movementAntiAfkDurationMs: integer(automation.movementAntiAfkDurationMs, 300, 1500, 700, 'Movement Anti-AFK duration')
     },
     connection: {
       autoReconnect: bool(connection.autoReconnect, true), autoRespawn: bool(connection.autoRespawn, false),

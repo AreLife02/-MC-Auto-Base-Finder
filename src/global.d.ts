@@ -4,7 +4,7 @@ declare global {
   interface CharacterSettings {
     version: number;
     login: { autoLogin: boolean; loginCommand: string; autoRegister: boolean; registerCommand: string; transferMode: 'none' | 'command' | 'gui'; transferCommand: string; secondMenuTarget: string; commandDelayMs: number; slowLogin: boolean; extraAfkCommands: string[] };
-    automation: { antiAfk: boolean; antiAfkIntervalSeconds: number; autoEat: boolean; autoClicker: boolean; autoCommands: boolean; aiChat: boolean };
+    automation: { antiAfk: boolean; antiAfkIntervalSeconds: number; autoEat: boolean; autoClicker: boolean; autoCommands: boolean; aiChat: boolean; movementAntiAfk: boolean; movementAntiAfkIntervalSeconds: number; movementAntiAfkDurationMs: number };
     connection: { autoReconnect: boolean; autoRespawn: boolean; reconnectDelaySeconds: number; maxReconnectAttempts: number; lowPowerMode: boolean; customOptions: Record<string, string | number | boolean> };
     notifications: { offlineAfter60Seconds: boolean; lowHealth: boolean; lowHealthThreshold: number; privateMessage: boolean; nearbyPlayer: boolean; pauseOnVerification: boolean; stopWhenPlayerNearby: boolean };
     advanced: { group: string; notes: string };

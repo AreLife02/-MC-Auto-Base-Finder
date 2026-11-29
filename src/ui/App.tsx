@@ -1,3 +1,4 @@
+import QuickStart from './QuickStart';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import BotManager from './BotManager';
 import Discovery from './Discovery';
@@ -105,7 +106,7 @@ function App() {
     <main className="main-area">
       <header className="topbar"><div className="crumb">MC FINDER <span>/</span> {page.toUpperCase()}</div><div className="top-actions"><span className="connection"><i /> LOCAL ONLY</span><button className="icon-button" title="Notifications" onClick={() => setPage('Notifications')}>♧</button><div className="top-avatar">A</div></div></header>
       <div className="page-content">
-        {page === 'Dashboard' ? <Dashboard accounts={accounts} onlineCount={onlineCount} onAdd={() => { setPage('Accounts'); setShowAdd(true); }} /> :
+        {page === 'Dashboard' ? <Dashboard accounts={accounts} onlineCount={onlineCount} onAdd={() => { setPage('Accounts'); setShowAdd(true); }} onRefresh={refresh} /> :
         page === 'Accounts' ? <section>
           <div className="page-heading"><div><div className="eyebrow">CONNECTION PROFILES</div><h1>Accounts</h1><p>Manage saved Minecraft server profiles on this device.</p></div><button className="primary-button" onClick={() => setShowAdd(true)}>＋ Add account</button></div>
           {error && <div className="error-banner">{error}</div>}
@@ -388,7 +389,7 @@ function EventLog({ page }: { page: 'Notifications' | 'History' }) {
   </section>;
 }
 
-function Dashboard({ accounts, onlineCount, onAdd }: { accounts: AccountProfile[]; onlineCount: number; onAdd: () => void }) {
+function Dashboard({ accounts, onlineCount, onAdd, onRefresh }: { accounts: AccountProfile[]; onlineCount: number; onAdd: () => void; onRefresh: () => Promise<void> }) {
   const [targetCount, setTargetCount] = useState(0);
   const [regionCount, setRegionCount] = useState(0);
   const [recentEvents, setRecentEvents] = useState<AppEvent[]>([]);
@@ -410,6 +411,7 @@ function Dashboard({ accounts, onlineCount, onAdd }: { accounts: AccountProfile[
     return () => { active = false; unsubscribe(); };
   }, []);
   return <section>
+    <QuickStart accounts={accounts} onAdd={onAdd} onRefresh={onRefresh} />
     <div className="welcome-row"><div><div className="eyebrow">OVERVIEW / {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase()}</div><h1>Command center</h1><p>Your Minecraft discovery workspace at a glance.</p></div><button className="primary-button" onClick={onAdd}>＋ Add account</button></div>
     <div className="hero-panel"><div className="hero-copy"><div className="live-label"><i /> PROJECT INITIALIZED</div><h2>Find what matters.<br/><span>Know where to look.</span></h2><p>A lightweight local control center for your Minecraft accounts and permitted world discovery.</p><button className="hero-button" onClick={onAdd}>Set up your first account <span>→</span></button></div><div className="hero-art"><div className="radar radar-one" /><div className="radar radar-two" /><div className="radar-core">⌖</div><span className="radar-dot dot-a" /><span className="radar-dot dot-b" /><span className="radar-dot dot-c" /><div className="radar-caption">SCANNING MODULE <b>STANDBY</b></div></div><div className="hero-grid" /></div>
     <div className="stats-grid">
